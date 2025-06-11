@@ -1,7 +1,7 @@
 import torch.distributed as dist
 from abc import ABC, abstractmethod
 from torch.utils.data import Subset
-from ..utils import setup_rng
+from .utils import setup_rng
 from lightning.pytorch.utilities import rank_zero_warn
 
 
@@ -39,7 +39,6 @@ class BaseData(ABC):
         # Define datasets
         self.train_dataset = Subset(self.full_train_dataset, indices=train_indices.tolist())
         self.val_dataset = Subset(self.full_train_dataset_eval_transforms, indices=val_indices.tolist())
-        self.query_dataset = Subset(self.full_train_dataset_query_transforms, indices=train_indices.tolist())
 
     def _get_train_val_indices(self, num_samples):
         if 0 <= self.val_split < 1:

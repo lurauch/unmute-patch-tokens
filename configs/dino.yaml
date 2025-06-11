@@ -1,0 +1,12 @@
+seed: 1
+experiment_name: dino 
+mlflow_uri: sqlite:///test.db
+
+dataset: 
+  name: cifar10
+  path: /home/datasets
+  cache_features: True
+  num_workers: 0 
+  backbone: dinov2 
+  feature_map: True
+  

@@ -1,12 +1,18 @@
 import torch 
 import torch.nn as nn 
+import os
 
-from datasets import 
+from data.utils import FeatureDataset, DinoTransforms
+from data.cifar10 import CIFAR10
 
 image_datasets = ['cifar10']
 
 
 def build_backbone(args):
+    # Set custom torch hub directory to avoid re-downloading
+    torch_hub_dir = os.path.join(args.dataset.path, 'torch_hub_cache')
+    torch.hub.set_dir(torch_hub_dir)
+    
     if args.dataset.backbone == "dinov2":
         backbone = torch.hub.load('facebookresearch/dinov2', 'dinov2_vits14')
     else: 
@@ -20,11 +26,22 @@ def build_dataset(args):
     if args.dataset.name in image_datasets: 
         data = build_image_data(args)
 
+        if args.dataset.cache_features: 
+            train_ds = FeatureDataset(backbone, data.train_dataset, cache=True, cache_dir=args.dataset.path, feature_map=args.dataset.feature_map)
+            test_ds = FeatureDataset(backbone, data.test_dataset, cache=True, cache_dir=args.dataset.path, feature_map=args.dataset.feature_map)
+        else:
+            train_ds = data.train_dataset
+            test_ds = data.test_dataset
+        num_classes = data.num_classes
+
+    return train_ds, test_ds, num_classes 
+
+
 
 def build_image_data(args):
     transforms = DinoTransforms(size=(256, 256))
     if args.dataset.name == 'cifar10':
-        data = dal_datasets.CIFAR10(args.dataset.path, transforms=transforms)
+        data = CIFAR10(args.dataset.path, transforms=transforms)
     # elif args.dataset.name == 'stl10':
     #     data = dal_datasets.STL10(args.dataset.path, transforms=transforms)
     # elif args.dataset.name == 'snacks':
@@ -47,3 +64,20 @@ def build_image_data(args):
         raise NotImplementedError()
     return data
 
+def build_model(args, num_features, num_classes):
+    if args.model.name == "linear":
+        model = Linear(num_features, num_classes)
+    elif args.model.name == "mlp":
+        model = MLP(num_features, args.model.hidden_features, num_classes)
+    elif args.model.name == "attentive":
+        raise NotImplementedError("attentive not implemented yet")
+    elif args.model.name == "prototypical":
+        raise NotImplementedError("prototypical not implemented yet")
+    else:
+        raise NotImplementedError()
+    return model
+
+
+
+    
+    

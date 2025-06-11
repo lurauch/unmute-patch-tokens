@@ -1,6 +1,6 @@
 import torchvision 
 from enum import Enum
-from datasets.base import BaseTransforms, BaseData
+from data.base import BaseTransforms, BaseData
 
 class CIFAR10Transforms(Enum):
     mean: tuple = (0.4914, 0.4822, 0.4465)
@@ -47,7 +47,6 @@ class CIFAR10(BaseData):
         self.transforms = CIFAR10StandardTransforms() if transforms is None else transforms
         self.train_transform = self.transforms.train_transform
         self.eval_transform = self.transforms.eval_transform
-        self.query_transform = self.transforms.query_transform
         super().__init__(dataset_path, val_split, seed)
 
     @property
