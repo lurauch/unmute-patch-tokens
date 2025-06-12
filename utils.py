@@ -4,6 +4,9 @@ import os
 
 from data.utils import FeatureDataset, DinoTransforms
 from data.cifar10 import CIFAR10
+from models.heads import Linear, MLP
+from models.base import ImageClassifier
+from torchmetrics import Accuracy
 
 image_datasets = ['cifar10']
 
@@ -66,16 +69,45 @@ def build_image_data(args):
 
 def build_model(args, num_features, num_classes):
     if args.model.name == "linear":
-        model = Linear(num_features, num_classes)
+        head = Linear(num_features, num_classes)
     elif args.model.name == "mlp":
-        model = MLP(num_features, args.model.hidden_features, num_classes)
+        head = MLP(num_features, 512, num_classes) #TODO
     elif args.model.name == "attentive":
         raise NotImplementedError("attentive not implemented yet")
     elif args.model.name == "prototypical":
         raise NotImplementedError("prototypical not implemented yet")
     else:
         raise NotImplementedError()
+    
+    params = [{'params': [p for n, p in head.named_parameters()]}]
+
+    if args.optimizer.name == "SGD":
+        optimizer = torch.optim.SGD(
+            params, 
+            lr=args.optimizer.lr, 
+            momentum=args.optimizer.momentum, 
+            weight_decay=args.optimizer.weight_decay)
+    elif args.optimizer.name == "AdamW":
+        optimizer = torch.optim.AdamW(params, lr=args.optimizer.lr, weight_decay=args.optimizer.weight_decay)
+    else:
+        raise NotImplementedError(f"Optimizer {args.optimizer.name} not implemented")
+    
+    train_metrics = None
+    val_metrics = Accuracy(task="multiclass", num_classes=num_classes)
+
+    model = ImageClassifier(
+        head, 
+        criterion = nn.CrossEntropyLoss(),
+        optimizer = optimizer, 
+        lr_scheduler=args.model.lr_scheduler,
+        scheduler_interval=args.model.scheduler_interval,
+        use_patch_features=args.model.use_patch_features,
+        train_metrics=train_metrics,
+        val_metrics=val_metrics,
+    )
+    
     return model
+
 
 
 

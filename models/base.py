@@ -1,0 +1,127 @@
+import torch 
+import torch.nn as nn
+import lightning as L 
+from abc import ABC, abstractmethod
+from lightning.pytorch.utilities.rank_zero import rank_zero_warn
+from torchmetrics import Accuracy
+
+class ImageClassifier(L.LightningModule, ABC):
+    """Base class for Lightning classifiers using pre-extracted features."""
+    
+    def __init__(self, 
+                 head: nn.Module,
+                 criterion: nn.Module = nn.CrossEntropyLoss(),
+                 optimizer: torch.optim.Optimizer = None, 
+                 lr_scheduler: str = None,
+                 train_metrics: dict = None, 
+                 val_metrics: dict = None,
+                 scheduler_interval: str = "step",
+                 use_patch_features: bool = False):
+        
+        super().__init__()
+        self.save_hyperparameters()
+
+        self.head = head 
+        self.criterion = criterion 
+        self.optimizer = optimizer 
+        self.lr_scheduler = lr_scheduler
+        self.scheduler_interval = scheduler_interval
+        self.use_patch_features = use_patch_features
+        self.train_metrics = train_metrics
+        self.val_metrics = val_metrics
+
+        self.val_predictions = []
+        self.val_targets = []
+    
+    def forward(self, batch):
+        if isinstance(batch, dict):
+            cls_features = batch['cls_features']
+            patch_features = batch['patch_features'] if self.use_patch_features else None
+            
+            if self.use_patch_features and patch_features is not None:
+                # Flatten patch features: [B, C, H, W] -> [B, C*H*W]
+                patch_features = patch_features.flatten(1)
+                # Concatenate cls and patch features
+                features = torch.cat([cls_features, patch_features], dim=1)
+            else:
+                features = cls_features
+        else:
+            features = batch
+            
+        return self.head(features)
+    
+    def training_step(self, batch, batch_idx):
+        features, labels = batch
+        logits = self.forward(features)
+        loss = self.criterion(logits, labels)
+        
+
+        #acc = (logits.argmax(dim=1) == labels).float().mean()
+        
+        self.log('train_loss', loss, on_step=True, on_epoch=True, prog_bar=True)
+        #self.log('train_acc', acc, on_step=True, on_epoch=True, prog_bar=True)
+        
+        return loss
+    
+    def validation_step(self, batch, batch_idx):
+        features, labels = batch
+        logits = self.forward(features)
+        loss = self.criterion(logits, labels)
+
+        self.val_predictions.append(logits)
+        self.val_targets.append(labels)
+        
+        self.log('val_loss', loss, on_step=False, on_epoch=True, prog_bar=True)
+        
+        return loss
+
+    def on_validation_epoch_end(self):
+        predictions = torch.cat(self.val_predictions)
+        targets = torch.cat(self.val_targets)
+        acc = self.val_metrics(predictions, targets)
+        self.log('val_acc', acc, on_step=False, on_epoch=True, prog_bar=True)
+
+        self.val_predictions = []
+        self.val_targets = []
+
+    def test_step(self, batch, batch_idx):
+        features, labels = batch
+        logits = self.forward(features)
+        loss = self.criterion(logits, labels)
+        
+        acc = (logits.argmax(dim=1) == labels).float().mean()
+        
+        self.log('test_loss', loss)
+        self.log('test_acc', acc)
+        
+        return loss
+    
+    def configure_optimizers(self):
+        if self.optimizer is None: 
+            self.optimizer = torch.optim.AdamW(
+                self.parameters(), 
+                lr=0.01,
+                weight_decay=0.0005 
+            )
+            rank_zero_warn("No optimizer provided. Using default AdamW optimizer with lr=0.01 and weight_decay=0.0005")
+
+        if self.lr_scheduler is None:
+            return self.optimizer
+        elif self.lr_scheduler == "CosineAnnealingLR":
+            total_steps = self.trainer.estimated_stepping_batches
+            self.lr_scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+                self.optimizer,
+                T_max=total_steps,
+                eta_min=0.0001
+            )
+        else:
+            raise NotImplementedError(f"LR Scheduler {self.lr_scheduler} not implemented")
+
+        return {
+            "optimizer": self.optimizer,
+            "lr_scheduler": {
+                "scheduler": self.lr_scheduler,
+                "interval": self.scheduler_interval,
+                "frequency": 1
+            }
+        }

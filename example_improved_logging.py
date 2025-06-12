@@ -1,0 +1,78 @@
+@hydra.main(version_base=None, config_path="./configs", config_name="active_learning")
+def main(args):
+    seed_everything(42)
+    print(OmegaConf.to_yaml(args))
+
+    train_ds, test_ds, num_classes = build_datasets(args)
+    num_features = len(train_ds[0][0])
+
+    seed_everything(args.random_seed)
+    al_datamodule = ActiveLearningDataModule(
+        train_dataset=train_ds,
+        query_dataset=train_ds,
+        val_dataset=test_ds,
+        test_dataset=test_ds,
+        train_batch_size=args.model.train_batch_size,
+        predict_batch_size=args.model.predict_batch_size,
+    )
+    args.al.num_init = args.al.acq_size if args.al.num_init is None else args.al.num_init
+    al_strategy = build_al_strategy(args)
+    al_datamodule.random_init(n_samples=args.al.num_init)
+
+    model = build_model(args, num_features=num_features, num_classes=num_classes)
+    lightning_trainer_config = dict(
+        max_epochs=args.model.num_epochs,
+        barebones=True,
+        callbacks=[MetricLogger()],
+    )
+
+    # START MLFLOW TRACKING EARLY
+    mlflow.set_tracking_uri(uri=args.mlflow_uri)
+    experiment_id = mlflow.set_experiment(args.experiment_name).experiment_id
+    mlflow.start_run(experiment_id=experiment_id)
+    mlflow.log_params(flatten_cfg(args))  # Log config once at start
+
+    al_history = []
+    artifacts_history = []
+    
+    for i_acq in range(0, args.al.num_acq+1):
+        if i_acq != 0:
+            stime = time.time()
+            indices = al_strategy.query(
+                model=model,
+                al_datamodule=al_datamodule,
+                acq_size=args.al.acq_size,
+            )
+            etime = time.time()
+            al_datamodule.update_annotations(indices)
+
+        artifacts = {
+            'query_indices': indices if i_acq != 0 else al_datamodule.labeled_indices,
+            'model': model.state_dict(),
+        }
+
+        model.reset_states()
+        trainer = Trainer(**lightning_trainer_config)
+        trainer.fit(model, train_dataloaders=al_datamodule.train_dataloader())
+        predictions = trainer.predict(model, dataloaders=al_datamodule.test_dataloader())
+        test_stats = evaluate(predictions)
+        test_stats['query_time'] = etime - stime if i_acq != 0 else 0
+
+        if args.al.strategy == 'select_al':
+            queried = al_strategy.query_history[-1] if i_acq != 0 else {}
+            test_stats.update(queried)
+
+        print(f'Cycle {i_acq}:', test_stats, flush=True)
+        
+        # LOG IMMEDIATELY AFTER EACH CYCLE
+        mlflow.log_metrics(test_stats, step=i_acq)
+        mlflow.log_dict(artifacts, f'artifacts_cycle{i_acq:02d}')
+        
+        # Also log number of labeled samples
+        mlflow.log_metric("num_labeled_samples", len(al_datamodule.labeled_indices), step=i_acq)
+        
+        al_history.append(test_stats)
+        artifacts_history.append(artifacts)
+
+    # End run after everything is complete
+    mlflow.end_run() 
