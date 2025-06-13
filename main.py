@@ -42,7 +42,7 @@ def main(args):
         train_dataloaders=datamodule.train_dataloader(), 
         val_dataloaders=datamodule.val_dataloader()
     )
-    predictions = trainer.predict(model, datamodule.test_dataloader())
+    #predictions = trainer.predict(model, datamodule.test_dataloader())
 
 if __name__ == "__main__":
     main()

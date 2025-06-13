@@ -4,7 +4,7 @@ import os
 
 from data.utils import FeatureDataset, DinoTransforms
 from data.cifar10 import CIFAR10
-from models.heads import Linear, MLP
+from models.heads import Linear, MLP, Attentive, Prototypical
 from models.base import ImageClassifier
 from torchmetrics import Accuracy
 
@@ -73,22 +73,47 @@ def build_model(args, num_features, num_classes):
     elif args.model.name == "mlp":
         head = MLP(num_features, 512, num_classes) #TODO
     elif args.model.name == "attentive":
-        raise NotImplementedError("attentive not implemented yet")
+        head = Attentive(
+            dim = num_features,
+            out_features = num_classes,
+            num_heads = 12,
+            num_queries = 1,
+            use_batch_norm = True,
+            qkv_bias = False,
+            linear_bias = False,
+            average_pool = True)
     elif args.model.name == "prototypical":
-        raise NotImplementedError("prototypical not implemented yet")
+        head = Prototypical(
+            num_prototypes = 20,
+            channels_prototypes = num_features,
+            h_prototypes = 1,
+            w_prototypes = 1,
+            num_classes = num_classes,
+        )
     else:
         raise NotImplementedError()
     
-    params = [{'params': [p for n, p in head.named_parameters()]}]
+
+    if args.model.name == "prototypical":
+         param_groups = [
+            {'params': [p for n, p in head.named_parameters() if 'prototype_vectors' in n], 
+             'lr': 0.04},
+            {'params': [p for n, p in head.named_parameters() if 'prototype_vectors' not in n], 
+             'lr': args.optimizer.lr}
+        ]       
+    
+    else:
+        param_groups = [{'params': head.parameters(), 'lr': args.optimizer.lr}]
 
     if args.optimizer.name == "SGD":
         optimizer = torch.optim.SGD(
-            params, 
-            lr=args.optimizer.lr, 
+            param_groups, 
             momentum=args.optimizer.momentum, 
             weight_decay=args.optimizer.weight_decay)
     elif args.optimizer.name == "AdamW":
-        optimizer = torch.optim.AdamW(params, lr=args.optimizer.lr, weight_decay=args.optimizer.weight_decay)
+        optimizer = torch.optim.AdamW(
+            param_groups, 
+            weight_decay=args.optimizer.weight_decay)
     else:
         raise NotImplementedError(f"Optimizer {args.optimizer.name} not implemented")
     

@@ -39,10 +39,11 @@ class ImageClassifier(L.LightningModule, ABC):
             patch_features = batch['patch_features'] if self.use_patch_features else None
             
             if self.use_patch_features and patch_features is not None:
-                # Flatten patch features: [B, C, H, W] -> [B, C*H*W]
-                patch_features = patch_features.flatten(1)
-                # Concatenate cls and patch features
-                features = torch.cat([cls_features, patch_features], dim=1)
+                features = patch_features
+                # # Flatten patch features: [B, C, H, W] -> [B, C*H*W]
+                # patch_features = patch_features.flatten(1)
+                # # Concatenate cls and patch features
+                # features = torch.cat([cls_features, patch_features], dim=1)
             else:
                 features = cls_features
         else:

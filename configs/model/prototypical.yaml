@@ -1,0 +1,4 @@
+name: prototypical
+use_patch_features: True
+lr_scheduler: CosineAnnealingLR
+scheduler_interval: step

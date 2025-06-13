@@ -1,4 +1,5 @@
 defaults: 
+  - model: linear
   - override hydra/job_logging: none
   - override hydra/hydra_logging: none
   - _self_
@@ -21,28 +22,20 @@ dataset:
   backbone: dinov2 
   feature_map: True
 
-datamodule: 
-  train_batch_size: 64
-  predict_batch_size: 256
-
 trainer:
-  max_epochs: 200
+  max_epochs: 10
   accelerator: gpu
   devices: 1
   precision: 16
   logger: False
   enable_checkpointing: False
 
-model:
-  name: mlp
-  use_patch_features: False
-  lr_scheduler: CosineAnnealingLR
-  scheduler_interval: step
-
-  #hidden_features: 1024
+datamodule: 
+  train_batch_size: 64
+  predict_batch_size: 256
 
 optimizer: 
-  name: SGD
-  lr: 1e-2
+  name: AdamW
+  lr: 5e-5
   weight_decay: 5e-4
   momentum: 0.9
