@@ -6,7 +6,7 @@ from lightning import seed_everything
 from utils import build_dataset, build_model
 from data.datamodule import ImageDataModule
 
-@hydra.main(version_base=None, config_path="configs", config_name="dino.yaml")
+@hydra.main(version_base=None, config_path="configs", config_name="probe.yaml")
 def main(args):
     seed_everything(args.seed)
     print(OmegaConf.to_yaml(args))

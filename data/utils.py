@@ -18,7 +18,7 @@ def setup_rng(seed=None):
 class FeatureDataset(Dataset):
     """A PyTorch Dataset that extracts and/or caches features from a given model and dataset."""
 
-    def __init__(self, model, dataset, cache=False, cache_dir=None, batch_size=256,  num_workers=8, device='cuda', feature_map=True):
+    def __init__(self, model, dataset, cache=False, cache_dir=None, batch_size=256,  num_workers=8, device='cuda', feature_map=True, name="dinov2"):
         """
         Args:
             model (nn.Module): A PyTorch model used to extract features.
@@ -32,6 +32,8 @@ class FeatureDataset(Dataset):
             task (str, optional): Either "text" (for models expecting input_ids+attention_mask) or None (default for vision).
             feature_map (bool): If True, use the feature map of the model to extract features.
         """
+        self.name = name
+
         if cache:
             if cache_dir is None:
                 home_dir = os.path.expanduser('~')
@@ -51,7 +53,7 @@ class FeatureDataset(Dataset):
                     batch_size=batch_size,
                     num_workers=num_workers,
                     device=device,
-                    feature_map=feature_map
+                    feature_map=feature_map,
                 )
                 print('Saving features to cache file', file_name)
                 torch.save((features, labels), file_name)
@@ -113,14 +115,32 @@ class FeatureDataset(Dataset):
             images = batch[0].to(device) # [batch_size, 3, 224, 224]
             
             if feature_map: 
-                feature_map = model.get_intermediate_layers(images, n=1, reshape=True, return_class_token=True, norm=True)[0]
-                cls_token = feature_map[1] # [batch_size, hidden_dim]
-                patch_tokens = feature_map[0] # [batch_size, hidden_dim, patch_h, patch_w]
+                if self.name == "dinov2":
+                    feature_map = model.get_intermediate_layers(images, n=1, reshape=True, return_class_token=True, norm=True)[0]
+                    cls_token = feature_map[1] # [batch_size, hidden_dim]
+                    patch_tokens = feature_map[0] # [batch_size, hidden_dim, patch_h, patch_w]
+                elif self.name == "imae":
+                    features = model.forward_features(images)     
+                    features_normed = model.norm(features)               
+                    cls_token = features_normed[:, 0]                   
+                    patch_tokens = features_normed[:, 1:] # [batch_size, h*w, hidden_dim]
+                    # align with dino features (taken from dino repo), normal reshape problem with last batch
+                    B, _, H, W = images.shape
+                    ps = model.patch_embed.patch_size[0]  # typically 16
+                    H_ps, W_ps = H // ps, W // ps
+                    patch_tokens = patch_tokens.reshape(B, H_ps, W_ps, -1).permute(0, 3, 1, 2).contiguous() # [batch_size, hidden_dim, 14, 14]  
+                 
                 
                 cls_features.append(cls_token.to('cpu'))
                 patch_features.append(patch_tokens.to('cpu'))
             else:
-                cls_token = model.forward_features(images)["x_norm_clstoken"]
+                if self.name == "dinov2":
+                    cls_token = model.forward_features(images)["x_norm_clstoken"]
+                elif self.name == "imae": 
+                    features = model.forward_features(images)     
+                    features_normed = model.norm(features)               
+                    cls_token = features_normed[:, 0]                   
+
                 cls_features.append(cls_features.to('cpu'))
                 patch_features.append(torch.empty(cls_features.size(0), 0, cls_features.size(-1)))  # empty patch features
                 

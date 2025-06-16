@@ -2,3 +2,4 @@
   use_patch_features: False
   lr_scheduler: CosineAnnealingLR
   scheduler_interval: step
+  orthogonality_loss: False

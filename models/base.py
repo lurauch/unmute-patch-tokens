@@ -16,7 +16,8 @@ class ImageClassifier(L.LightningModule, ABC):
                  train_metrics: dict = None, 
                  val_metrics: dict = None,
                  scheduler_interval: str = "step",
-                 use_patch_features: bool = False):
+                 use_patch_features: bool = False,
+                 orthogonality_loss: bool = False):
         
         super().__init__()
         self.save_hyperparameters()
@@ -29,6 +30,7 @@ class ImageClassifier(L.LightningModule, ABC):
         self.use_patch_features = use_patch_features
         self.train_metrics = train_metrics
         self.val_metrics = val_metrics
+        self.orthogonality_loss = orthogonality_loss
 
         self.val_predictions = []
         self.val_targets = []
@@ -40,28 +42,28 @@ class ImageClassifier(L.LightningModule, ABC):
             
             if self.use_patch_features and patch_features is not None:
                 features = patch_features
-                # # Flatten patch features: [B, C, H, W] -> [B, C*H*W]
-                # patch_features = patch_features.flatten(1)
-                # # Concatenate cls and patch features
-                # features = torch.cat([cls_features, patch_features], dim=1)
+                B, C, H, W = patch_features.shape
+                x_patch = patch_features.permute(0, 2, 3, 1).reshape(B, H*W, C)
+                z_f = x_patch - cls_features.unsqueeze(1)
+                features = z_f.permute(0, 2, 1).reshape(B, C, H, W)  
             else:
                 features = cls_features
         else:
             features = batch
-            
+        
         return self.head(features)
     
     def training_step(self, batch, batch_idx):
         features, labels = batch
         logits = self.forward(features)
         loss = self.criterion(logits, labels)
-        
-
-        #acc = (logits.argmax(dim=1) == labels).float().mean()
-        
         self.log('train_loss', loss, on_step=True, on_epoch=True, prog_bar=True)
-        #self.log('train_acc', acc, on_step=True, on_epoch=True, prog_bar=True)
-        
+
+        if self.orthogonality_loss:
+            orthogonality_loss = self.calculate_orthogonality_loss()
+            self.log('train_orthogonality_loss', orthogonality_loss, on_step=True, on_epoch=True, prog_bar=True)
+            loss = loss + orthogonality_loss
+
         return loss
     
     def validation_step(self, batch, batch_idx):
@@ -126,3 +128,13 @@ class ImageClassifier(L.LightningModule, ABC):
                 "frequency": 1
             }
         }
+
+    def calculate_orthogonality_loss(self) -> torch.Tensor:
+
+        orthogonalities = self.head.get_prototype_orthogonalities()
+        orthogonality_loss = torch.norm(orthogonalities)
+
+        # Normalize the orthogonality loss by the number of elements
+        normalized_orthogonality_loss = orthogonality_loss / orthogonalities.numel()
+
+        return normalized_orthogonality_loss

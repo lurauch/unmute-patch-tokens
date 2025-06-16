@@ -40,6 +40,8 @@ class Attentive(nn.Module):
         average_pool: bool = True,
     ):
         super().__init__()
+        if dim == 1024:
+            num_heads = 16
         self.num_heads = num_heads
         self.num_queries = num_queries
         self.average_pool = average_pool
@@ -278,12 +280,14 @@ class Prototypical(nn.Module):
         num_classes: int,
         topk_k: int = 1,
         margin: Optional[float] = None,
-        init_weights: bool = True,
+        init_weights: bool = False,
+        # init_weights: bool = False,
         add_on_layers_type: str = "upsample",
         incorrect_class_connection: Optional[float] = None,
-        correct_class_connection: float = 1.0,
+        correct_class_connection: float = None,
         bias_last_layer: Optional[float] = -2.0,
-        non_negative_last_layer: bool = True,
+        #bias_last_layer: Optional[float] = None,
+        non_negative_last_layer: bool = False,
         embedded_spectrogram_height: Optional[int] = None,
     ) -> None:
         """
@@ -380,21 +384,28 @@ class Prototypical(nn.Module):
         else:
             self.frequency_weights = None
 
-        if self.incorrect_class_connection:
-            if self.non_negative_last_layer:
-                self.last_layer = NonNegativeLinear(
-                    self.num_prototypes, self.num_classes, bias=self.use_bias_last_layer
-                ) # kann nur charakteristische prototypen lernen (im pipnet paper)
-            else:
-                self.last_layer = nn.Linear(
-                    self.num_prototypes, self.num_classes, bias=self.use_bias_last_layer
-                )
-        else:
-            self.last_layer = LinearLayerWithoutNegativeConnections(
-                in_features=self.num_prototypes,
-                out_features=self.num_classes,
-                non_negative=self.non_negative_last_layer,
-            )
+        # if self.incorrect_class_connection:
+        #     if self.non_negative_last_layer:
+        #         self.last_layer = NonNegativeLinear(
+        #             self.num_prototypes, self.num_classes, bias=self.use_bias_last_layer
+        #         ) # kann nur charakteristische prototypen lernen (im pipnet paper)
+        #     else:
+        #         self.last_layer = nn.Linear(
+        #             self.num_prototypes, self.num_classes, bias=self.use_bias_last_layer
+        #         )
+        # else:
+        #     self.last_layer = LinearLayerWithoutNegativeConnections(
+        #         in_features=self.num_prototypes,
+        #         out_features=self.num_classes,
+        #         non_negative=self.non_negative_last_layer,
+        #     )
+
+        self.last_layer = nn.Linear(self.num_prototypes,
+                                    self.num_classes,
+                                    bias=True)
+
+        nn.init.kaiming_uniform_(self.last_layer.weight, a=5**0.5)
+        nn.init.zeros_(self.last_layer.bias)
 
         if init_weights:
             self._initialize_weights()

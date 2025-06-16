@@ -16,11 +16,6 @@ class BaseTransforms(ABC):
     def eval_transform(self):
         pass
 
-    @property
-    @abstractmethod
-    def query_transform(self):
-        pass
-
 
 class BaseData(ABC):
     def __init__(self, dataset_path: str, val_split: float = .1, seed: int = None) -> None:

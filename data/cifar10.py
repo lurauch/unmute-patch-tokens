@@ -30,14 +30,6 @@ class CIFAR10StandardTransforms(BaseTransforms):
         ])
         return transform
 
-    @property
-    def query_transform(self):
-        transform = torchvision.transforms.Compose([
-            torchvision.transforms.ToTensor(),
-            torchvision.transforms.Normalize(self.mean, self.std)
-        ])
-        return transform
-
 class CIFAR10(BaseData):
     def __init__(self,
                  dataset_path: str,

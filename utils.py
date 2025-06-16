@@ -1,7 +1,7 @@
 import torch 
 import torch.nn as nn 
 import os
-
+import timm
 from data.utils import FeatureDataset, DinoTransforms
 from data.cifar10 import CIFAR10
 from models.heads import Linear, MLP, Attentive, Prototypical
@@ -11,15 +11,22 @@ from torchmetrics import Accuracy
 image_datasets = ['cifar10']
 
 
-def build_backbone(args):
-    # Set custom torch hub directory to avoid re-downloading
-    torch_hub_dir = os.path.join(args.dataset.path, 'torch_hub_cache')
-    torch.hub.set_dir(torch_hub_dir)
-    
-    if args.dataset.backbone == "dinov2":
+def build_backbone(args):  
+    if args.backbone.name == "dinov2":
+        torch_hub_dir = os.path.join(args.dataset.path, 'torch_hub_cache')
+        torch.hub.set_dir(torch_hub_dir)
         backbone = torch.hub.load('facebookresearch/dinov2', 'dinov2_vits14')
+    elif args.backbone.name == "imae":
+        timm_hub_dir = os.path.join(args.dataset.path, 'timm_hub_cache')
+        if args.backbone.size == "base":
+            backbone = timm.create_model("vit_base_patch16_224.mae", pretrained=True, cache_dir=timm_hub_dir)
+        elif args.backbone.size == "large":
+            backbone = timm.create_model("vit_large_patch16_224.mae", pretrained=True, cache_dir=timm_hub_dir)
+        else:
+            raise NotImplementedError(f"Backbone size {args.backbone.size} not implemented")
+        backbone.reset_classifier(0) # remove head
     else: 
-        raise NotImplementedError(f"Backbone {args.dataset.backbone} not implemented")
+        raise NotImplementedError(f"Backbone {args.backbone.name} not implemented")
     return backbone
 
 
@@ -30,8 +37,8 @@ def build_dataset(args):
         data = build_image_data(args)
 
         if args.dataset.cache_features: 
-            train_ds = FeatureDataset(backbone, data.train_dataset, cache=True, cache_dir=args.dataset.path, feature_map=args.dataset.feature_map)
-            test_ds = FeatureDataset(backbone, data.test_dataset, cache=True, cache_dir=args.dataset.path, feature_map=args.dataset.feature_map)
+            train_ds = FeatureDataset(backbone, data.train_dataset, cache=True, cache_dir=args.dataset.path, feature_map=args.dataset.feature_map, name=args.backbone.name)
+            test_ds = FeatureDataset(backbone, data.test_dataset, cache=True, cache_dir=args.dataset.path, feature_map=args.dataset.feature_map, name=args.backbone.name)
         else:
             train_ds = data.train_dataset
             test_ds = data.test_dataset
@@ -42,7 +49,14 @@ def build_dataset(args):
 
 
 def build_image_data(args):
-    transforms = DinoTransforms(size=(256, 256))
+    if args.backbone.name == "dinov2":
+        transforms = DinoTransforms(size=(256, 256))
+    elif args.backbone.name == "imae":
+        transforms = DinoTransforms(size=256, center_crop_size=224)
+    else:
+        transforms = None
+        print("No transformrs for this backbone")
+    
     if args.dataset.name == 'cifar10':
         data = CIFAR10(args.dataset.path, transforms=transforms)
     # elif args.dataset.name == 'stl10':
@@ -129,6 +143,7 @@ def build_model(args, num_features, num_classes):
         use_patch_features=args.model.use_patch_features,
         train_metrics=train_metrics,
         val_metrics=val_metrics,
+        orthogonality_loss=args.model.orthogonality_loss
     )
     
     return model

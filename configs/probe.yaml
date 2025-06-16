@@ -1,5 +1,5 @@
 defaults: 
-  - model: linear
+  - model: mlp
   - override hydra/job_logging: none
   - override hydra/hydra_logging: none
   - _self_
@@ -11,19 +11,22 @@ hydra:
   verbose: false
   
 seed: 1
-experiment_name: dino 
+experiment_name: probe 
 mlflow_uri: sqlite:///test.db
+
+backbone: 
+  name: imae
+  size: large
 
 dataset: 
   name: cifar10
   path: /home/datasets
   cache_features: True
   num_workers: 0 
-  backbone: dinov2 
   feature_map: True
 
 trainer:
-  max_epochs: 10
+  max_epochs: 30
   accelerator: gpu
   devices: 1
   precision: 16
@@ -34,8 +37,13 @@ datamodule:
   train_batch_size: 64
   predict_batch_size: 256
 
+# optimizer: 
+#   name: AdamW
+#   lr: 5e-3
+#   weight_decay: 5e-4
+#   momentum: 0.9
+
 optimizer: 
   name: AdamW
-  lr: 5e-5
-  weight_decay: 5e-4
-  momentum: 0.9
+  lr: 1e-4
+  weight_decay: 5e-5
