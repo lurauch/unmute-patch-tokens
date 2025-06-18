@@ -20,7 +20,7 @@ class ImageDataModule(L.LightningDataModule):
     def train_dataloader(self):
         return DataLoader(
             self.train_dataset,
-            num_workers=1,
+            num_workers=8,
             batch_size=self.train_batch_size,
             shuffle=True,
             pin_memory=True,

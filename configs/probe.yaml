@@ -1,5 +1,6 @@
 defaults: 
-  - model: mlp
+  - model: prototypical
+  - backbone: capi_vitl14_lvd
   - override hydra/job_logging: none
   - override hydra/hydra_logging: none
   - _self_
@@ -14,12 +15,8 @@ seed: 1
 experiment_name: probe 
 mlflow_uri: sqlite:///test.db
 
-backbone: 
-  name: imae
-  size: large
-
 dataset: 
-  name: cifar10
+  name: dtd
   path: /home/datasets
   cache_features: True
   num_workers: 0 
@@ -29,21 +26,24 @@ trainer:
   max_epochs: 30
   accelerator: gpu
   devices: 1
-  precision: 16
+  precision: bf16
   logger: False
   enable_checkpointing: False
 
 datamodule: 
-  train_batch_size: 64
+  train_batch_size: 256
   predict_batch_size: 256
 
 # optimizer: 
 #   name: AdamW
-#   lr: 5e-3
+#   lr: 5e-4
 #   weight_decay: 5e-4
 #   momentum: 0.9
 
+#best for dinov2+proto+dtd
 optimizer: 
   name: AdamW
-  lr: 1e-4
+  lr: 0.04
+  prototype_lr: 0.01
   weight_decay: 5e-5
+  #momentum: 0.9

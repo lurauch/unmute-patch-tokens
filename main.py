@@ -3,7 +3,7 @@ import torch
 from omegaconf import OmegaConf
 import lightning as L 
 from lightning import seed_everything
-from utils import build_dataset, build_model
+from builder import build_dataset, build_model
 from data.datamodule import ImageDataModule
 
 @hydra.main(version_base=None, config_path="configs", config_name="probe.yaml")
@@ -17,6 +17,23 @@ def main(args):
         feature_dim = len(train_ds[0][0]['cls_features'])
     else: 
         feature_dim = len(train_ds[0][0])
+    
+    # Get indices for each class
+    labels = torch.tensor([label for _, label in train_ds])
+    unique_labels = torch.unique(labels)
+    samples_per_class = 100
+    
+    # Get stratified subset indices
+    subset_indices = []
+    for label in unique_labels:
+        class_indices = torch.where(labels == label)[0]
+        perm = torch.randperm(len(class_indices))
+        subset_indices.extend(class_indices[perm[:samples_per_class]].tolist())
+    
+    train_ds = torch.utils.data.Subset(train_ds, subset_indices)
+    print(len(train_ds))
+
+    #train_ds = torch.utils.data.Subset(train_ds, torch.randperm(len(train_ds))[:1000])
 
     datamodule = ImageDataModule(
         train_dataset=train_ds,

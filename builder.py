@@ -4,11 +4,13 @@ import os
 import timm
 from data.utils import FeatureDataset, DinoTransforms
 from data.cifar10 import CIFAR10
+from data.dopanim import Dopanim
+from data.dtd import DTD
 from models.heads import Linear, MLP, Attentive, Prototypical
 from models.base import ImageClassifier
 from torchmetrics import Accuracy
 
-image_datasets = ['cifar10']
+image_datasets = ['cifar10','dopanim', 'dtd']
 
 
 def build_backbone(args):  
@@ -25,6 +27,10 @@ def build_backbone(args):
         else:
             raise NotImplementedError(f"Backbone size {args.backbone.size} not implemented")
         backbone.reset_classifier(0) # remove head
+    elif args.backbone.name == "capi": 
+        torch_hub_dir = os.path.join(args.dataset.path, 'torch_hub_cache')
+        torch.hub.set_dir(torch_hub_dir)
+        backbone = torch.hub.load('facebookresearch/capi:main', 'capi_vitl14_lvd')
     else: 
         raise NotImplementedError(f"Backbone {args.backbone.name} not implemented")
     return backbone
@@ -50,8 +56,13 @@ def build_dataset(args):
 
 def build_image_data(args):
     if args.backbone.name == "dinov2":
-        transforms = DinoTransforms(size=(256, 256))
+        #transforms = DinoTransforms(size=(256, 256))
+        transforms = DinoTransforms(size=256, center_crop_size=224)
     elif args.backbone.name == "imae":
+        transforms = DinoTransforms(size=256, center_crop_size=224)
+    elif args.backbone.name == "capi":
+        transforms = DinoTransforms(size=256, center_crop_size=224)
+    elif args.backbone.name == "dtd": 
         transforms = DinoTransforms(size=256, center_crop_size=224)
     else:
         transforms = None
@@ -59,12 +70,14 @@ def build_image_data(args):
     
     if args.dataset.name == 'cifar10':
         data = CIFAR10(args.dataset.path, transforms=transforms)
+    elif args.dataset.name == "dopanim":
+        data = Dopanim(args.dataset.path, transforms=transforms)
     # elif args.dataset.name == 'stl10':
     #     data = dal_datasets.STL10(args.dataset.path, transforms=transforms)
     # elif args.dataset.name == 'snacks':
     #     data = dal_datasets.Snacks(args.dataset.path, transforms=transforms)
-    # elif args.dataset.name == 'dtd':
-    #     data = dal_datasets.DTD(args.dataset.path, transforms=transforms)
+    elif args.dataset.name == 'dtd':
+        data = DTD(args.dataset.path, transforms=transforms)
     # elif args.dataset.name == 'cifar100':
     #     data = dal_datasets.CIFAR100(args.dataset.path, transforms=transforms)
     # elif args.dataset.name == 'food101':
@@ -98,7 +111,7 @@ def build_model(args, num_features, num_classes):
             average_pool = True)
     elif args.model.name == "prototypical":
         head = Prototypical(
-            num_prototypes = 20,
+            num_prototypes = 15,
             channels_prototypes = num_features,
             h_prototypes = 1,
             w_prototypes = 1,
@@ -111,7 +124,7 @@ def build_model(args, num_features, num_classes):
     if args.model.name == "prototypical":
          param_groups = [
             {'params': [p for n, p in head.named_parameters() if 'prototype_vectors' in n], 
-             'lr': 0.04},
+             'lr': args.optimizer.prototype_lr},
             {'params': [p for n, p in head.named_parameters() if 'prototype_vectors' not in n], 
              'lr': args.optimizer.lr}
         ]       

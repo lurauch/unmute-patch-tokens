@@ -116,9 +116,9 @@ class FeatureDataset(Dataset):
             
             if feature_map: 
                 if self.name == "dinov2":
-                    feature_map = model.get_intermediate_layers(images, n=1, reshape=True, return_class_token=True, norm=True)[0]
-                    cls_token = feature_map[1] # [batch_size, hidden_dim]
-                    patch_tokens = feature_map[0] # [batch_size, hidden_dim, patch_h, patch_w]
+                    features = model.get_intermediate_layers(images, n=1, reshape=True, return_class_token=True, norm=True)[0]
+                    cls_token = features[1] # [batch_size, hidden_dim]
+                    patch_tokens = features[0] # [batch_size, hidden_dim, patch_h, patch_w]
                 elif self.name == "imae":
                     features = model.forward_features(images)     
                     features_normed = model.norm(features)               
@@ -129,10 +129,13 @@ class FeatureDataset(Dataset):
                     ps = model.patch_embed.patch_size[0]  # typically 16
                     H_ps, W_ps = H // ps, W // ps
                     patch_tokens = patch_tokens.reshape(B, H_ps, W_ps, -1).permute(0, 3, 1, 2).contiguous() # [batch_size, hidden_dim, 14, 14]  
-                 
-                
-                cls_features.append(cls_token.to('cpu'))
-                patch_features.append(patch_tokens.to('cpu'))
+                elif self.name == "capi": 
+                    global_token, _, patch_tokens = model(images)
+                    cls_token = global_token
+                    patch_tokens = patch_tokens.permute(0,3,1,2) # [batch_size, hidden_dim, 16, 16]
+
+                cls_features.append(cls_token.detach().cpu().half())
+                patch_features.append(patch_tokens.detach().cpu().half())
             else:
                 if self.name == "dinov2":
                     cls_token = model.forward_features(images)["x_norm_clstoken"]
@@ -144,7 +147,8 @@ class FeatureDataset(Dataset):
                 cls_features.append(cls_features.to('cpu'))
                 patch_features.append(torch.empty(cls_features.size(0), 0, cls_features.size(-1)))  # empty patch features
                 
-            labels.append(batch[1])
+            labels.append(batch[1].detach().cpu())
+            del batch, cls_token, patch_tokens
             
         cls_features = torch.cat(cls_features)
         patch_features = torch.cat(patch_features)
@@ -166,13 +170,25 @@ class DinoTransforms():
                 torchvision.transforms.Lambda(lambda x: x.repeat(3, 1, 1) if x.size(0) != 3 else x),
                 torchvision.transforms.Normalize(dino_mean, dino_std),
             ])
+            
+            # Add some interesting augmentations for training
+            self._train_transform = torchvision.transforms.Compose([
+                torchvision.transforms.Resize(size, interpolation=3),
+                torchvision.transforms.RandomHorizontalFlip(p=0.5),  # Random horizontal flip
+                torchvision.transforms.RandomRotation(degrees=15),   # Random rotation up to 15 degrees
+                torchvision.transforms.CenterCrop(center_crop_size),
+                torchvision.transforms.ToTensor(),
+                torchvision.transforms.Lambda(lambda x: x.repeat(3, 1, 1) if x.size(0) != 3 else x),
+                torchvision.transforms.Normalize(dino_mean, dino_std),
+            ])
 
         else:
             self.transform = torchvision.transforms.Compose([torchvision.transforms.ToTensor()])
+            self._train_transform = self.transform
 
     @property
     def train_transform(self):
-        return self.transform
+        return self._train_transform
 
     @property
     def eval_transform(self):
