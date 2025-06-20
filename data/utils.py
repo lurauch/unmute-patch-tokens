@@ -171,7 +171,6 @@ class DinoTransforms():
                 torchvision.transforms.Normalize(dino_mean, dino_std),
             ])
             
-            # Add some interesting augmentations for training
             self._train_transform = torchvision.transforms.Compose([
                 torchvision.transforms.Resize(size, interpolation=3),
                 torchvision.transforms.RandomHorizontalFlip(p=0.5),  # Random horizontal flip
@@ -181,6 +180,7 @@ class DinoTransforms():
                 torchvision.transforms.Lambda(lambda x: x.repeat(3, 1, 1) if x.size(0) != 3 else x),
                 torchvision.transforms.Normalize(dino_mean, dino_std),
             ])
+            self._train_transform = self.transform
 
         else:
             self.transform = torchvision.transforms.Compose([torchvision.transforms.ToTensor()])

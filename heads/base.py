@@ -81,7 +81,10 @@ class ImageClassifier(L.LightningModule, ABC):
     def on_validation_epoch_end(self):
         predictions = torch.cat(self.val_predictions)
         targets = torch.cat(self.val_targets)
-        acc = self.val_metrics(predictions, targets)
+        try: #quick fix for multilabel
+            acc = self.val_metrics(predictions, targets)
+        except:
+            acc = self.val_metrics(predictions, targets.long())
         self.log('val_acc', acc, on_step=False, on_epoch=True, prog_bar=True)
 
         self.val_predictions = []

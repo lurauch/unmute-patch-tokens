@@ -12,28 +12,29 @@ def main(args):
     print(OmegaConf.to_yaml(args))
 
     train_ds, test_ds, num_classes = build_dataset(args)
+    print(len(train_ds))
 
     if isinstance(train_ds[0][0], dict):
         feature_dim = len(train_ds[0][0]['cls_features'])
     else: 
         feature_dim = len(train_ds[0][0])
     
-    # Get indices for each class
-    labels = torch.tensor([label for _, label in train_ds])
-    unique_labels = torch.unique(labels)
-    samples_per_class = 100
+    # # Get indices for each class
+    # labels = torch.tensor([label for _, label in train_ds])
+    # unique_labels = torch.unique(labels)
+    # samples_per_class = 50
     
-    # Get stratified subset indices
-    subset_indices = []
-    for label in unique_labels:
-        class_indices = torch.where(labels == label)[0]
-        perm = torch.randperm(len(class_indices))
-        subset_indices.extend(class_indices[perm[:samples_per_class]].tolist())
+    # # Get stratified subset indices
+    # subset_indices = []
+    # for label in unique_labels:
+    #     class_indices = torch.where(labels == label)[0]
+    #     perm = torch.randperm(len(class_indices))
+    #     subset_indices.extend(class_indices[perm[:samples_per_class]].tolist())
     
-    train_ds = torch.utils.data.Subset(train_ds, subset_indices)
+    # train_ds = torch.utils.data.Subset(train_ds, subset_indices)
     print(len(train_ds))
 
-    #train_ds = torch.utils.data.Subset(train_ds, torch.randperm(len(train_ds))[:1000])
+    #train_ds = torch.utils.data.Subset(train_ds, torch.randperm(len(train_ds))[:800])
 
     datamodule = ImageDataModule(
         train_dataset=train_ds,
