@@ -20,7 +20,8 @@ class ImageClassifier(L.LightningModule, ABC):
                  orthogonality_loss: bool = False):
         
         super().__init__()
-        self.save_hyperparameters()
+        # ignore nn.Module attributes to avoid checkpointing warnings
+        self.save_hyperparameters(ignore=['head', 'criterion', 'train_metrics', 'val_metrics'])
 
         self.head = head 
         self.criterion = criterion 
@@ -82,10 +83,12 @@ class ImageClassifier(L.LightningModule, ABC):
         predictions = torch.cat(self.val_predictions)
         targets = torch.cat(self.val_targets)
         try: #quick fix for multilabel
-            acc = self.val_metrics(predictions, targets)
+            score = self.val_metrics(predictions, targets)
+            metric_name = "val_acc"
         except:
-            acc = self.val_metrics(predictions, targets.long())
-        self.log('val_acc', acc, on_step=False, on_epoch=True, prog_bar=True)
+            score = self.val_metrics(predictions, targets.long())
+            metric_name = "val_map"
+        self.log(metric_name, score, on_step=False, on_epoch=True, prog_bar=True)
 
         self.val_predictions = []
         self.val_targets = []

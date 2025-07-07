@@ -18,7 +18,7 @@ def setup_rng(seed=None):
 class FeatureDataset(Dataset):
     """A PyTorch Dataset that extracts and/or caches features from a given model and dataset."""
 
-    def __init__(self, model, dataset, cache=False, cache_dir=None, batch_size=256,  num_workers=8, device='cuda', feature_map=True, name="dinov2"):
+    def __init__(self, model, dataset, cache=False, cache_dir=None, batch_size=256,  num_workers=8, device='cuda', feature_map=True, name="dinov2", load_ram=True):
         """
         Args:
             model (nn.Module): A PyTorch model used to extract features.
@@ -44,8 +44,8 @@ class FeatureDataset(Dataset):
             file_name = os.path.join(cache_dir, hash + '.pth')
 
             if os.path.exists(file_name):
-                print('Loading cached features from', file_name)
-                features, labels = torch.load(file_name, map_location='cpu')
+                print(f'Loading cached features from {file_name}, load on ram: {load_ram}')
+                features, labels = torch.load(file_name, map_location='cpu', mmap=load_ram)
             else:
                 features, labels = self._extract_features(
                     model=model,

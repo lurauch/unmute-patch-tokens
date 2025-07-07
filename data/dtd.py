@@ -29,11 +29,11 @@ class DTD(BaseData):
         torchvision.datasets.DTD(self.dataset_path, split="test", download=True)
 
     @property
-    def full_train_dataset(self):
+    def train_dataset(self):
         return torchvision.datasets.DTD(self.dataset_path, split="train", transform=self.train_transform)
 
     @property
-    def full_train_dataset_eval_transforms(self):
+    def train_dataset_eval_transforms(self):
         return torchvision.datasets.DTD(self.dataset_path, split="train", transform=self.eval_transform)
 
     @property

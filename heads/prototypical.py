@@ -1107,7 +1107,6 @@ class Prototypical_multi(nn.Module):
         correct_class_connection: float = 1.0,
         bias_last_layer: Optional[float] = -2.0,
         non_negative_last_layer: bool = True,
-        embedded_spectrogram_height: Optional[int] = None,
     ) -> None:
         """
         PPNet is a class that implements the Prototypical Part Network (ProtoPNet) for prototype-based classification.
@@ -1131,16 +1130,19 @@ class Prototypical_multi(nn.Module):
         """
 
         super().__init__()
-        #change so that it must not be calculated before
+
         self.num_classes = num_classes
-        self.num_prototypes = num_prototypes * self.num_classes        
+        self.num_prototypes_per_class = num_prototypes
+        self.num_prototypes_total = self.num_prototypes_per_class * self.num_classes   
+        
+
         self.prototype_shape = (
-            self.num_prototypes,
+            self.num_prototypes_total,
             channels_prototypes,
             h_prototypes,
             w_prototypes,
         )
-        #self.num_prototypes = num_prototypes
+
         self.num_prototypes_after_pruning = None
         self.margin = margin
         self.relu_on_cos = True
@@ -1152,7 +1154,6 @@ class Prototypical_multi(nn.Module):
         self.topk_k = topk_k
         self.bias_last_layer = bias_last_layer
         self.non_negative_last_layer = non_negative_last_layer
-        self.embedded_spectrogram_height = embedded_spectrogram_height
 
         if self.bias_last_layer:
             self.use_bias_last_layer = True
@@ -1160,28 +1161,11 @@ class Prototypical_multi(nn.Module):
             self.use_bias_last_layer = False
 
         self.prototype_class_identity = None
-        self.num_prototypes_per_class = None
 
-        # Checking the number of prototypes
-        if self.num_prototypes % self.num_classes != 0:
-            warnings.warn(
-                "Number of prototypes is not evenly divisible by the number of classes.",
-                UserWarning,
-            )
-        else:
-            # Calculate the number of prototypes per class
-            self.num_prototypes_per_class = self.num_prototypes // self.num_classes
-
-            # Create a 1D tensor where each element represents the class index
-            self.prototype_class_identity = (
-                torch.arange(self.num_prototypes) // self.num_prototypes_per_class
-            )
-
-        # for j in range(self.num_prototypes):
-        #    self.prototype_class_identity[j, j // self.num_prototypes_per_class] = 1
-
-        # this has to be named backbone_model to allow the precise loading
-        #self.backbone_model = backbone_model
+        # Create a 1D tensor where each element represents the class index
+        self.prototype_class_identity = (
+            torch.arange(self.num_prototypes_total) // self.num_prototypes_per_class
+        )
 
         self._setup_add_on_layers(add_on_layers_type=add_on_layers_type)
 
@@ -1189,32 +1173,20 @@ class Prototypical_multi(nn.Module):
             torch.rand(self.prototype_shape), requires_grad=True
         )
 
-        if self.embedded_spectrogram_height:
-            # Initialize the frequency weights with a large positive value of 3.0 so that sigmoid(frequency_weights) is close to 1.
-            self.frequency_weights = nn.Parameter(
-                torch.full(
-                    (
-                        self.num_prototypes,
-                        self.embedded_spectrogram_height,
-                    ),
-                    3.0,
-                )
-            )
-        else:
-            self.frequency_weights = None
+        self.frequency_weights = None
 
         if self.incorrect_class_connection:
             if self.non_negative_last_layer:
                 self.last_layer = NonNegativeLinear(
-                    self.num_prototypes, self.num_classes, bias=self.use_bias_last_layer
+                    self.num_prototypes_total, self.num_classes, bias=self.use_bias_last_layer
                 ) # kann nur charakteristische prototypen lernen (im pipnet paper)
             else:
                 self.last_layer = nn.Linear(
-                    self.num_prototypes, self.num_classes, bias=self.use_bias_last_layer
+                    self.num_prototypes_total, self.num_classes, bias=self.use_bias_last_layer
                 )
         else:
             self.last_layer = LinearLayerWithoutNegativeConnections(
-                in_features=self.num_prototypes,
+                in_features=self.num_prototypes_total,
                 out_features=self.num_classes,
                 non_negative=self.non_negative_last_layer,
             )
@@ -1519,7 +1491,7 @@ class Prototypical_multi(nn.Module):
             ),
         )
         marginless_max_activations = marginless_max_activations.view(
-            -1, self.num_prototypes
+            -1, self.num_prototypes_total
         )
 
         logits = self.last_layer(mean_activations)
@@ -1591,7 +1563,7 @@ class Prototypical_multi(nn.Module):
         else:
             # Normalize prototypes to unit length
             prototype_vectors_reshaped = self.prototype_vectors.view(
-                self.num_prototypes, -1
+                self.num_prototypes_total, -1
             )
             prototype_vector_length = torch.sqrt(
                 torch.sum(torch.square(prototype_vectors_reshaped), dim=1, keepdim=True)

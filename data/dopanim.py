@@ -42,11 +42,11 @@ class Dopanim(BaseData):
 
 
     @property
-    def full_train_dataset(self):
+    def train_dataset(self):
         return _Dopanim(self.dataset_path, version="train", transform=self.train_transform)
 
     @property
-    def full_train_dataset_eval_transforms(self):
+    def train_dataset_eval_transforms(self):
         return _Dopanim(self.dataset_path, version="train", transform=self.eval_transform)
 
     @property

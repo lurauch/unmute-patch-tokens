@@ -3,3 +3,17 @@ use_patch_features: True
 lr_scheduler: CosineAnnealingLR
 scheduler_interval: step
 orthogonality_loss: False
+num_prototypes: 15
+channels_prototypes: ${backbone.feature_dim}
+h_prototypes: 1
+w_prototypes: 1
+topk_k: 1
+init_weights: True
+add_on_layers_type: upsample
+incorrect_class_connection: null
+correct_class_connection: 1.0
+bias_last_layer: -2.0
+non_negative_last_layer: True
+embedded_spectrogram_height: null
+
+

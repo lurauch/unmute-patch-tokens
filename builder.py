@@ -6,8 +6,9 @@ from data.utils import FeatureDataset, DinoTransforms
 from data.cifar10 import CIFAR10
 from data.dopanim import Dopanim
 from data.dtd import DTD
-from data.coco import COCO
+from data.coco17 import COCO17
 from data.voc2007 import VOC2007
+from data.coco14 import COCO14
 from heads.linear import Linear
 from heads.mlp import MLP
 from heads.attentive import Attentive
@@ -16,9 +17,10 @@ from heads.efficient_probing import EfficientProbing
 from heads.base import ImageClassifier
 from torchmetrics import Accuracy, AveragePrecision
 from heads.utils import AsymmetricLossMultiLabel
+from omegaconf import OmegaConf
 
-
-image_datasets = ['cifar10','dopanim', 'dtd', 'voc2007', "coco"]
+image_multiclass_datasets = ['cifar10','dopanim', 'dtd']
+image_multilabel_datasets = ['coco14', 'voc2007', "coco17"]
 
 
 def build_backbone(args):  
@@ -47,19 +49,31 @@ def build_backbone(args):
 def build_dataset(args):
     backbone = build_backbone(args)
 
-    if args.dataset.name in image_datasets: 
+    if args.dataset.name in image_multiclass_datasets or args.dataset.name in image_multilabel_datasets:
         data = build_image_data(args)
 
         if args.dataset.cache_features: 
-            train_ds = FeatureDataset(backbone, data.train_dataset, cache=True, cache_dir=args.dataset.path, feature_map=args.dataset.feature_map, name=args.backbone.name)
-            test_ds = FeatureDataset(backbone, data.test_dataset, cache=True, cache_dir=args.dataset.path, feature_map=args.dataset.feature_map, name=args.backbone.name)
+            train_ds = FeatureDataset(
+                backbone, 
+                data.train_dataset, 
+                cache=True, 
+                cache_dir=args.dataset.path, 
+                feature_map=args.dataset.feature_map, 
+                name=args.backbone.name,
+                load_ram=args.dataset.load_ram)
+            test_ds = FeatureDataset(
+                backbone, 
+                data.test_dataset,
+                cache=True, 
+                cache_dir=args.dataset.path, 
+                feature_map=args.dataset.feature_map, 
+                name=args.backbone.name)
         else:
             train_ds = data.train_dataset
             test_ds = data.test_dataset
         num_classes = data.num_classes
 
     return train_ds, test_ds, num_classes 
-
 
 
 def build_image_data(args):
@@ -70,12 +84,6 @@ def build_image_data(args):
         transforms = DinoTransforms(size=256, center_crop_size=224)
     elif args.backbone.name == "capi":
         transforms = DinoTransforms(size=256, center_crop_size=224)
-    elif args.backbone.name == "dtd": 
-        transforms = DinoTransforms(size=256, center_crop_size=224)
-    elif args.backbone.name == "voc2007":
-        transforms = DinoTransforms(size=256, center_crop_size=224)
-    elif args.backbone.name == "coco":
-        transforms = DinoTransforms(size=256, center_crop_size=224)
     else:
         transforms = None
         print("No transformrs for this backbone")
@@ -84,28 +92,14 @@ def build_image_data(args):
         data = CIFAR10(args.dataset.path, transforms=transforms)
     elif args.dataset.name == "dopanim":
         data = Dopanim(args.dataset.path, transforms=transforms)
-    # elif args.dataset.name == 'stl10':
-    #     data = dal_datasets.STL10(args.dataset.path, transforms=transforms)
-    # elif args.dataset.name == 'snacks':
-    #     data = dal_datasets.Snacks(args.dataset.path, transforms=transforms)
     elif args.dataset.name == 'dtd':
         data = DTD(args.dataset.path, transforms=transforms)
-    # elif args.dataset.name == 'cifar100':
-    #     data = dal_datasets.CIFAR100(args.dataset.path, transforms=transforms)
-    # elif args.dataset.name == 'food101':
-    #     data = dal_datasets.Food101(args.dataset.path, transforms=transforms)
-    # elif args.dataset.name == 'flowers102':
-    #     data = dal_datasets.Flowers102(args.dataset.path, transforms=transforms)
-    # elif args.dataset.name == 'stanford_dogs':
-    #     data = dal_datasets.StanfordDogs(args.dataset.path, transforms=transforms)
-    # elif args.dataset.name == 'tiny_imagenet':
-    #     data = dal_datasets.TinyImageNet(args.dataset.path, transforms=transforms)
-    # elif args.dataset.name == 'imagenet':
-    #     data = dal_datasets.ImageNet(args.dataset.path, transforms=transforms)
     elif args.dataset.name == 'voc2007':
         data = VOC2007(args.dataset.path, transforms=transforms)
-    elif args.dataset.name == 'coco':
-        data = COCO(args.dataset.path, transforms=transforms)
+    elif args.dataset.name == 'coco14':
+        data = COCO14(args.dataset.path, transforms=transforms)
+    elif args.dataset.name == 'coco17':
+        data = COCO17(args.dataset.path, transforms=transforms)
     else:
         raise NotImplementedError()
     return data
@@ -135,9 +129,9 @@ def build_model(args, num_features, num_classes):
             num_queries = 1,
             d_out = 1)
     elif args.head.name == "prototypical":
-        if args.dataset.name == 'voc2007' or args.dataset.name == 'coco':
+        if args.dataset.name in image_multilabel_datasets:
             head = Prototypical_multi(
-                num_prototypes = 15,
+                num_prototypes = args.head.num_prototypes,
                 channels_prototypes = num_features,
                 h_prototypes = 1,
                 w_prototypes = 1,
@@ -180,7 +174,7 @@ def build_model(args, num_features, num_classes):
     
     train_metrics = None
 
-    if args.dataset.name == 'voc2007' or args.dataset.name == 'coco':
+    if args.dataset.name in image_multilabel_datasets:
         val_metrics = AveragePrecision(
             task="multilabel",
             num_labels=num_classes,
@@ -205,7 +199,16 @@ def build_model(args, num_features, num_classes):
     
     return model
 
-
+def flatten_cfg(cfg, parent_key='', sep='.'):
+    """Flatten nested OmegaConf config for MLflow logging"""
+    items = []
+    for k, v in cfg.items():
+        new_key = f"{parent_key}{sep}{k}" if parent_key else k
+        if isinstance(v, OmegaConf):
+            items.extend(flatten_cfg(v, new_key, sep=sep).items())
+        else:
+            items.append((new_key, v))
+    return dict(items)
 
 
     
