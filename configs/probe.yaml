@@ -1,8 +1,9 @@
 defaults: 
-  - head: prototypical
-  #- backbone: capi_vitl14_lvd
-  #- backbone: dinov2_s
-  - backbone: imae_large
+  - head: attentive
+  # - backbone: capi_large
+  - backbone: dinov2_small
+  #- backbone: dinov2_large
+  #- backbone: imae_large
   - override hydra/job_logging: none
   - override hydra/hydra_logging: none
   - _self_
@@ -14,11 +15,11 @@ hydra:
   verbose: false
   
 seed: 1
-experiment_name: probe 
+experiment_name: probe_${dataset.name} 
 mlflow_uri: sqlite:///test.db
 
 dataset: 
-  name: coco14
+  name: voc2007
   path: /home/datasets
   cache_features: True
   num_workers: 0 
@@ -37,10 +38,10 @@ datamodule:
   train_batch_size: 256
   predict_batch_size: 256
 
-# optimizer: 
-#   name: AdamW
-#   lr: 0.0003
-#   weight_decay: 5e-4
+optimizer: 
+  name: AdamW
+  lr: 0.0005
+  weight_decay: 5e-4
 
 #best for dinov2+proto+dtd
 # optimizer: 
@@ -53,11 +54,11 @@ datamodule:
 #good for capi multilabel with 20 prototypes? - 0.745map , .892 for 100 epochs, 0.943 with asymmetric loss
 # capi, 5 prototypes, 50 epochs, asymmetric loss --> 0.948 
 # dino .945 on val coco with 20 protoypes
-optimizer: 
-  name: AdamW
-  lr: 0.01
-  prototype_lr: 0.02
-  weight_decay: 5e-5
+# optimizer: 
+#   name: AdamW
+#   lr: 0.01
+#   prototype_lr: 0.02
+#   weight_decay: 5e-5
 
 # optimizer: # 0.891 for 50 epochs
 #   name: AdamW

@@ -1,3 +1,3 @@
-name: dinov2
+name: dinov2_small
 size: small
 feature_dim: 384

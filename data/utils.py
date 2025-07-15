@@ -18,7 +18,19 @@ def setup_rng(seed=None):
 class FeatureDataset(Dataset):
     """A PyTorch Dataset that extracts and/or caches features from a given model and dataset."""
 
-    def __init__(self, model, dataset, cache=False, cache_dir=None, batch_size=256,  num_workers=8, device='cuda', feature_map=True, name="dinov2", load_ram=True):
+    def __init__(
+            self, 
+            model, 
+            dataset,
+            cache=False, 
+            cache_dir=None, 
+            batch_size=256, 
+            num_workers=8, 
+            device='cuda', 
+            feature_map=True, 
+            name="dinov2", 
+            name_dataset="unk",
+            load_ram=True):
         """
         Args:
             model (nn.Module): A PyTorch model used to extract features.
@@ -33,6 +45,7 @@ class FeatureDataset(Dataset):
             feature_map (bool): If True, use the feature map of the model to extract features.
         """
         self.name = name
+        self.name_dataset = name_dataset
 
         if cache:
             if cache_dir is None:
@@ -41,7 +54,7 @@ class FeatureDataset(Dataset):
             os.makedirs(cache_dir, exist_ok=True)
 
             hash = self._create_hash(dataset, model, feature_map)
-            file_name = os.path.join(cache_dir, hash + '.pth')
+            file_name = os.path.join(cache_dir, hash + f'_{self.name}_{self.name_dataset}.pth')
 
             if os.path.exists(file_name):
                 print(f'Loading cached features from {file_name}, load on ram: {load_ram}')
@@ -102,7 +115,7 @@ class FeatureDataset(Dataset):
 
     @torch.no_grad()
     def _extract_features(self, model, dataset, batch_size, num_workers, device, feature_map):
-        print('Extracting features from model...')
+        print('Extracting features from model')
         model.eval()
         model.to(device)
 
@@ -112,14 +125,14 @@ class FeatureDataset(Dataset):
         labels = []
         
         for batch in tqdm(dataloader):
-            images = batch[0].to(device) # [batch_size, 3, 224, 224]
+            images = batch[0].to(device) # [batch_size, 3, 224, 224] for audio: [batch_size, 1, 1024, 128]
             
             if feature_map: 
-                if self.name == "dinov2":
+                if "dinov2" in self.name:
                     features = model.get_intermediate_layers(images, n=1, reshape=True, return_class_token=True, norm=True)[0]
                     cls_token = features[1] # [batch_size, hidden_dim]
                     patch_tokens = features[0] # [batch_size, hidden_dim, patch_h, patch_w]
-                elif self.name == "imae":
+                elif "imae" in self.name:
                     features = model.forward_features(images)     
                     features_normed = model.norm(features)               
                     cls_token = features_normed[:, 0]                   
@@ -129,23 +142,35 @@ class FeatureDataset(Dataset):
                     ps = model.patch_embed.patch_size[0]  # typically 16
                     H_ps, W_ps = H // ps, W // ps
                     patch_tokens = patch_tokens.reshape(B, H_ps, W_ps, -1).permute(0, 3, 1, 2).contiguous() # [batch_size, hidden_dim, 14, 14]  
-                elif self.name == "capi": 
+                elif "capi" in self.name: 
                     global_token, _, patch_tokens = model(images)
                     cls_token = global_token
                     patch_tokens = patch_tokens.permute(0,3,1,2) # [batch_size, hidden_dim, 16, 16]
+                elif "eat" in self.name:
+                    features = model.extract_features(images) #normalization etc. is done in the model
+                    cls_token = features[:,0]
+                    patch_tokens = features[:,1:]
+                    B, _, T, F = images.shape
+                    ps = model.model.local_encoder.proj.kernel_size[0]
+                    H_ps, W_ps = T // ps, F // ps #TODO CHECK!
+                    patch_tokens = patch_tokens.reshape(B, H_ps, W_ps, -1).permute(0, 3, 1, 2).contiguous() #batch, hidden_dim, 64, 8
 
                 cls_features.append(cls_token.detach().cpu().half())
                 patch_features.append(patch_tokens.detach().cpu().half())
             else:
-                if self.name == "dinov2":
+                if "dinov2" in self.name:
                     cls_token = model.forward_features(images)["x_norm_clstoken"]
-                elif self.name == "imae": 
+                elif "imae" in self.name: 
                     features = model.forward_features(images)     
                     features_normed = model.norm(features)               
                     cls_token = features_normed[:, 0]                   
+                elif "capi" in self.name:
+                    cls_token,_,_ = model(images)
 
                 cls_features.append(cls_features.to('cpu'))
                 patch_features.append(torch.empty(cls_features.size(0), 0, cls_features.size(-1)))  # empty patch features
+
+
                 
             labels.append(batch[1].detach().cpu())
             del batch, cls_token, patch_tokens
@@ -194,3 +219,92 @@ class DinoTransforms():
     def eval_transform(self):
         return self.transform
 
+import soundfile as sf 
+import torchaudio 
+import numpy as np 
+
+class EATTransforms():
+    def __init__(self, target_length=1024, sample_rate=16000, norm_mean=-4.268, norm_std=4.569, augment=False):
+        """
+        Audio transforms for EAT (Efficient Audio Transformer) models
+        
+        Args:
+            target_length (int): Target number of frames for mel-spectrogram (1024 for 10s audio)
+            sample_rate (int): Target sample rate (16000 for EAT)
+            norm_mean (float): Normalization mean for mel-spectrogram
+            norm_std (float): Normalization std for mel-spectrogram
+        """
+        self.target_length = target_length
+        self.sample_rate = sample_rate
+        self.norm_mean = norm_mean
+        self.norm_std = norm_std
+        self.augment = augment
+    
+    def __call__(self, audio_input):
+
+        if isinstance(audio_input, str):
+            # File path - load audio
+            wav, sr = sf.read(audio_input)
+            waveform = torch.tensor(wav).float()
+        elif isinstance(audio_input, tuple):
+            # Pre-loaded audio data as (waveform, sample_rate)
+            waveform, sr = audio_input
+            if not isinstance(waveform, torch.Tensor):
+                waveform = torch.tensor(waveform).float()
+        else:
+            # If already a tensor 
+            waveform = audio_input
+            sr = self.sample_rate
+        
+        # Resample if needed
+        if sr != self.sample_rate:
+            waveform = torchaudio.functional.resample(waveform, sr, self.sample_rate)
+                
+        # Normalize waveform
+        waveform = waveform - waveform.mean()
+        
+        # Convert to mel-spectrogram
+        mel = torchaudio.compliance.kaldi.fbank(
+            waveform.unsqueeze(0),
+            htk_compat=True,
+            sample_frequency=self.sample_rate,
+            use_energy=False,
+            window_type='hanning',
+            num_mel_bins=128,
+            dither=0.0,
+            frame_shift=10
+        ).unsqueeze(0)
+        
+        # Pad or truncate to target length
+        n_frames = mel.shape[1]
+        if n_frames < self.target_length:
+            mel = torch.nn.ZeroPad2d((0, 0, 0, self.target_length - n_frames))(mel)
+        else:
+            mel = mel[:, :self.target_length, :]
+        
+        # Normalize mel-spectrogram
+        mel = (mel - self.norm_mean) / (self.norm_std * 2) #1, T, F
+        #mel = mel.unsqueeze(0)  # shape: [1, 1, T, F]
+        
+        return mel
+        
+    
+    @property
+    def train_transform(self):
+        return EATTransforms(
+            self.target_length, 
+            self.sample_rate, 
+            self.norm_mean, 
+            self.norm_std, 
+            augment=False
+        )
+    
+    @property
+    def eval_transform(self):
+        return EATTransforms(
+            self.target_length, 
+            self.sample_rate, 
+            self.norm_mean, 
+            self.norm_std, 
+            augment=False
+        )

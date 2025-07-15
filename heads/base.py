@@ -57,6 +57,10 @@ class ImageClassifier(L.LightningModule, ABC):
     def training_step(self, batch, batch_idx):
         features, labels = batch
         logits = self.forward(features)
+        if labels.shape[-1] > 1:
+            labels = labels.float()
+        else:
+            labels = labels.long()
         loss = self.criterion(logits, labels)
         self.log('train_loss', loss, on_step=True, on_epoch=True, prog_bar=True)
 
@@ -70,6 +74,11 @@ class ImageClassifier(L.LightningModule, ABC):
     def validation_step(self, batch, batch_idx):
         features, labels = batch
         logits = self.forward(features)
+        if labels.shape[-1] > 1:
+            labels = labels.float()
+        else:
+            labels = labels.long()
+
         loss = self.criterion(logits, labels)
 
         self.val_predictions.append(logits)

@@ -2,13 +2,15 @@ import torch
 import torch.nn as nn 
 import os
 import timm
-from data.utils import FeatureDataset, DinoTransforms
+from data.utils import FeatureDataset, DinoTransforms, EATTransforms
 from data.cifar10 import CIFAR10
 from data.dopanim import Dopanim
 from data.dtd import DTD
 from data.coco17 import COCO17
 from data.voc2007 import VOC2007
 from data.coco14 import COCO14
+from data.ade20k import ADE20K
+from data.as20k import AS20K
 from heads.linear import Linear
 from heads.mlp import MLP
 from heads.attentive import Attentive
@@ -18,17 +20,28 @@ from heads.base import ImageClassifier
 from torchmetrics import Accuracy, AveragePrecision
 from heads.utils import AsymmetricLossMultiLabel
 from omegaconf import OmegaConf
+from transformers import AutoModel
+from datasets import ClassLabel, Sequence, load_dataset, Audio
+import json
+import numpy as np
 
 image_multiclass_datasets = ['cifar10','dopanim', 'dtd']
-image_multilabel_datasets = ['coco14', 'voc2007', "coco17"]
+image_multilabel_datasets = ['coco14', 'voc2007', "coco17", "ade20k"]
+audio_multilabel_datasets = ["AS-20k"]
 
 
 def build_backbone(args):  
-    if args.backbone.name == "dinov2":
+    if "dinov2" in args.backbone.name:
         torch_hub_dir = os.path.join(args.dataset.path, 'torch_hub_cache')
         torch.hub.set_dir(torch_hub_dir)
-        backbone = torch.hub.load('facebookresearch/dinov2', 'dinov2_vits14')
-    elif args.backbone.name == "imae":
+        if args.backbone.size == "small":
+            backbone = torch.hub.load('facebookresearch/dinov2', 'dinov2_vits14')
+        elif args.backbone.size == "large":
+            backbone = torch.hub.load('facebookresearch/dinov2', 'dinov2_vitl14')
+        else:
+            raise NotImplementedError(f"Backbone size {args.backbone.size} not implemented")
+
+    elif "imae" in args.backbone.name:
         timm_hub_dir = os.path.join(args.dataset.path, 'timm_hub_cache')
         if args.backbone.size == "base":
             backbone = timm.create_model("vit_base_patch16_224.mae", pretrained=True, cache_dir=timm_hub_dir)
@@ -37,10 +50,30 @@ def build_backbone(args):
         else:
             raise NotImplementedError(f"Backbone size {args.backbone.size} not implemented")
         backbone.reset_classifier(0) # remove head
-    elif args.backbone.name == "capi": 
+
+    elif "capi" in args.backbone.name: 
         torch_hub_dir = os.path.join(args.dataset.path, 'torch_hub_cache')
         torch.hub.set_dir(torch_hub_dir)
         backbone = torch.hub.load('facebookresearch/capi:main', 'capi_vitl14_lvd')
+    
+    elif "eat" in args.backbone.name: 
+        cache_dir = os.path.join(args.dataset.path, "huggingface_cache")
+
+        if args.backbone.size == "base":
+            model = AutoModel.from_pretrained(
+                "worstchan/EAT-base_epoch30_pretrain",
+                cache_dir=cache_dir,
+                trust_remote_code=True
+            )
+        elif args.backbone.size == "large":
+            model = AutoModel.from_pretrained(
+                "worstchan/EAT-large_epoch20_pretrain",
+                cache_dir=cache_dir,
+                trust_remote_code=True
+            )
+
+        backbone = model.eval()
+
     else: 
         raise NotImplementedError(f"Backbone {args.backbone.name} not implemented")
     return backbone
@@ -51,38 +84,45 @@ def build_dataset(args):
 
     if args.dataset.name in image_multiclass_datasets or args.dataset.name in image_multilabel_datasets:
         data = build_image_data(args)
-
-        if args.dataset.cache_features: 
-            train_ds = FeatureDataset(
-                backbone, 
-                data.train_dataset, 
-                cache=True, 
-                cache_dir=args.dataset.path, 
-                feature_map=args.dataset.feature_map, 
-                name=args.backbone.name,
-                load_ram=args.dataset.load_ram)
-            test_ds = FeatureDataset(
-                backbone, 
-                data.test_dataset,
-                cache=True, 
-                cache_dir=args.dataset.path, 
-                feature_map=args.dataset.feature_map, 
-                name=args.backbone.name)
-        else:
-            train_ds = data.train_dataset
-            test_ds = data.test_dataset
+    elif args.dataset.name in audio_multilabel_datasets:
+        data = build_audio_data(args)
+    else:
+        raise NotImplementedError(f"Dataset {args.dataset.name} not implemented")
+    
+    if args.dataset.cache_features: 
+        train_ds = FeatureDataset(
+            backbone, 
+            data.train_dataset, 
+            cache=args.dataset.cache_features, 
+            cache_dir=args.dataset.path, 
+            feature_map=args.dataset.feature_map, 
+            name=args.backbone.name,
+            name_dataset=args.dataset.name,
+            load_ram=args.dataset.load_ram)
+        test_ds = FeatureDataset(
+            backbone, 
+            data.test_dataset,
+            cache=args.dataset.cache_features, 
+            cache_dir=args.dataset.path, 
+            feature_map=args.dataset.feature_map, 
+            name=args.backbone.name,
+            name_dataset=args.dataset.name)
+        num_classes = data.num_classes
+    else:
+        train_ds = data.train_dataset
+        test_ds = data.test_dataset
         num_classes = data.num_classes
 
     return train_ds, test_ds, num_classes 
 
 
 def build_image_data(args):
-    if args.backbone.name == "dinov2":
+    if "dinov2" in args.backbone.name:
         #transforms = DinoTransforms(size=(256, 256))
         transforms = DinoTransforms(size=256, center_crop_size=224)
-    elif args.backbone.name == "imae":
+    elif "imae" in args.backbone.name:
         transforms = DinoTransforms(size=256, center_crop_size=224)
-    elif args.backbone.name == "capi":
+    elif "capi" in args.backbone.name:
         transforms = DinoTransforms(size=256, center_crop_size=224)
     else:
         transforms = None
@@ -100,8 +140,62 @@ def build_image_data(args):
         data = COCO14(args.dataset.path, transforms=transforms)
     elif args.dataset.name == 'coco17':
         data = COCO17(args.dataset.path, transforms=transforms)
+    elif args.dataset.name == 'ade20k':
+        data = ADE20K(args.dataset.path, transforms=transforms)
     else:
         raise NotImplementedError()
+    return data
+
+def build_audio_data(args):
+    if "eat" in args.backbone.name:
+        transforms = EATTransforms(
+            target_length=args.backbone.target_length,
+            sample_rate=args.backbone.sample_rate,
+            norm_mean=args.backbone.norm_mean,
+            norm_std=args.backbone.norm_std
+        )
+    else:
+        raise NotImplementedError(f"No transforms implemented for backbone {args.backbone.name}")
+    
+    if args.dataset.name == "AS-20k":
+        columns = ["audio", "human_labels"]
+        cache_dir = "/home/lrauch/projects/birdMAE/data/audioset_balanced"
+        dataset = load_dataset("agkphysics/AudioSet", cache_dir=cache_dir)
+        
+        with open("/home/lrauch/projects/birdMAE/data/audioset_ontology_custom527.json", "r") as f: #TODO
+            ontology = json.load(f)
+        num_classes = len(ontology)
+        label_names = list(ontology.keys())
+        class_label = Sequence(ClassLabel(num_classes=num_classes, names=label_names))
+
+        dataset = dataset.cast_column("human_labels", class_label)
+        
+        dataset = dataset.map(
+            lambda batch: one_hot_encode(batch, columns, num_classes), 
+            batched=True, 
+            batch_size=1000, 
+            load_from_cache_file=True
+        )
+
+        # Remove corrupted rows from train and test splits
+        rows_to_remove_dict = {
+            "train": [15_759, 17_532],  # corrupted indices for train
+            "test": [6_182],            # corrupted index for test
+        }
+        for split in dataset.keys():
+            split_dataset = dataset[split]
+            rows_to_remove = rows_to_remove_dict.get(split, [])
+            if rows_to_remove:
+                all_indices = list(range(len(split_dataset)))
+                indices_to_keep = [i for i in all_indices if i not in rows_to_remove]
+                dataset[split] = split_dataset.select(indices_to_keep)
+
+        dataset.set_format("torch", columns=columns, output_all_columns=False)
+        dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, mono=True, decode=True))
+        data = AS20K(dataset, transforms=transforms)
+
+    else:
+        raise NotImplementedError(f"Dataset {args.dataset.name} not implemented")
     return data
 
 def build_model(args, num_features, num_classes):
@@ -211,5 +305,15 @@ def flatten_cfg(cfg, parent_key='', sep='.'):
     return dict(items)
 
 
+def one_hot_encode(batch, columns, num_classes):
+    label_list = [y for y in batch[columns[1]]]
     
+    # Use numpy instead of torch for caching
+    class_one_hot_matrix = np.zeros((len(label_list), num_classes), dtype=np.float32)
     
+    for class_idx, indices in enumerate(label_list):
+        class_one_hot_matrix[class_idx, indices] = 1.0
+    
+    return {columns[1]: class_one_hot_matrix}
+
+        

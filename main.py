@@ -10,7 +10,7 @@ from builder import build_dataset, build_model, flatten_cfg
 from data.datamodule import ImageDataModule
 from datetime import datetime
 
-@hydra.main(version_base=None, config_path="configs", config_name="probe.yaml")
+@hydra.main(version_base=None, config_path="configs", config_name="probe_audio.yaml")
 def main(args):
     seed_everything(args.seed)
     print(OmegaConf.to_yaml(args))
@@ -40,7 +40,7 @@ def main(args):
 
     #train_ds = torch.utils.data.Subset(train_ds, torch.randperm(len(train_ds))[:5_000])
 
-    datamodule = ImageDataModule(
+    datamodule = ImageDataModule( #TODO: rename
         train_dataset=train_ds,
         val_dataset=test_ds,
         test_dataset=test_ds,

@@ -190,66 +190,134 @@ class COCO14(BaseData):
         return self._test_dataset
 
 
+# class _COCO14(Dataset):
+
+#     # _hf_cache   = {}   
+#     # _coco_cache = {}   
+
+#     _SPLIT2JSON = {        
+#         "train":      "instances_train2014.json",
+#         "validation": "instances_validation2014.json",
+#     }
+
+#     def __init__(self, path, split, transform=None, target_transform=None):
+#         super().__init__()
+#         self.zero_counter = 0 
+#         self.transform = transform
+#         self.target_transform = target_transform
+
+#         self._hf_cache = {}
+#         self._coco_cache = {}
+
+#         if split in self._hf_cache:
+#             self.ds = self._hf_cache[split]
+#         else:
+#             print(f"Loading COCO 2014 ({split})")
+#             ds = load_dataset(
+#                 "AbdoTW/COCO_2014",
+#                 split=split,
+#                 cache_dir=path,
+#                 num_proc=8,
+#             )
+#             self._hf_cache[split] = ds
+#             self.ds = ds
+#             print(f"Number of samples: {len(self.ds)}")
+
+
+#         if split in self._coco_cache:
+#             self.coco, self.imgid2labels = self._coco_cache[split]
+#         else:
+#             ann_file = os.path.join(path, "annotations", self._SPLIT2JSON[split])
+#             if not os.path.isfile(ann_file):
+#                 raise FileNotFoundError(
+#                     f"{ann_file} not found. "
+#                     "Did you run the COCO download script?"
+#                 )
+#             coco = COCO(ann_file)
+
+#             imgid2labels = {img_id: [a["category_id"] for a in anns]
+#                             for img_id, anns in coco.imgToAnns.items()}
+
+#             self._coco_cache[split] = (coco, imgid2labels)
+#             self.coco, self.imgid2labels = coco, imgid2labels
+
+#     def __len__(self):
+#         return len(self.ds)
+
+#     def __getitem__(self, idx):
+#         row  = self.ds[idx]
+#         img  = row["image"].convert("RGB")
+#         img_id = row["id"]                        
+
+#         target = torch.zeros(80, dtype=torch.float32)
+#         for cid in self.imgid2labels.get(img_id, []):
+#             target[COCO14_ID_TO_IDX[cid]] = 1.0
+
+#             if target.sum() == 0:
+#                 print(f"No labels found for image ID: {img_id}")
+#                 self.zero_counter += 1
+#         print(f"Zero counter: {self.zero_counter}")
+
+
+#         if self.transform:
+#             img = self.transform(img)
+#         if self.target_transform:
+#             target = self.target_transform(target)
+#         return img, target
+
+
 class _COCO14(Dataset):
-
-    # _hf_cache   = {}   
-    # _coco_cache = {}   
-
-    _SPLIT2JSON = {        
+    _SPLIT2JSON = {
         "train":      "instances_train2014.json",
         "validation": "instances_validation2014.json",
     }
+    _hf_cache, _coco_cache = {}, {}          # share across instances
 
     def __init__(self, path, split, transform=None, target_transform=None):
         super().__init__()
-        self.transform = transform
-        self.target_transform = target_transform
+        self.transform, self.target_transform = transform, target_transform
 
-        self._hf_cache = {}
-        self._coco_cache = {}
-
-        if split in self._hf_cache:
-            self.ds = self._hf_cache[split]
-        else:
-            print(f"Loading COCO 2014 ({split})")
-            ds = load_dataset(
-                "AbdoTW/COCO_2014",
-                split=split,
-                cache_dir=path,
-                num_proc=8,
+        if split not in self._hf_cache:
+            self._hf_cache[split] = load_dataset(
+                "AbdoTW/COCO_2014", split=split, cache_dir=path,
+                num_proc=min(8, os.cpu_count()),
             )
-            self._hf_cache[split] = ds
-            self.ds = ds
-            print(f"Number of samples: {len(self.ds)}")
+        ds = self._hf_cache[split]
 
-
-        if split in self._coco_cache:
-            self.coco, self.imgid2labels = self._coco_cache[split]
-        else:
-            ann_file = os.path.join(path, "annotations", self._SPLIT2JSON[split])
-            if not os.path.isfile(ann_file):
-                raise FileNotFoundError(
-                    f"{ann_file} not found. "
-                    "Did you run the COCO download script?"
-                )
+        if split not in self._coco_cache:
+            ann_file = os.path.join(path, "annotations",
+                                    self._SPLIT2JSON[split])
             coco = COCO(ann_file)
+            # list of *image ids* that truly have at least one annotation
+            ids_with_gt = {img_id for img_id, anns in coco.imgToAnns.items()
+                           if len(anns)}
+            self._coco_cache[split] = (coco, ids_with_gt)
+        coco, ids_with_gt = self._coco_cache[split]
 
-            imgid2labels = {img_id: [a["category_id"] for a in anns]
-                            for img_id, anns in coco.imgToAnns.items()}
+        # drop blank images 
+        print(f"Filtering {len(ds)} images with at least one label to have {len(ids_with_gt)} images")
+        self.ds = ds.filter(
+            lambda row, ids_with_gt: row["id"] in ids_with_gt,
+            fn_kwargs={"ids_with_gt": ids_with_gt},
+            num_proc=min(8, os.cpu_count()),
+        )
 
-            self._coco_cache[split] = (coco, imgid2labels)
-            self.coco, self.imgid2labels = coco, imgid2labels
+        # map img-id → list(category_id) for quick lookup in __getitem__
+        self.imgid2labels = {
+            img_id: [a["category_id"] for a in anns]
+            for img_id, anns in coco.imgToAnns.items() if len(anns)
+        }
 
     def __len__(self):
         return len(self.ds)
 
     def __getitem__(self, idx):
-        row  = self.ds[idx]
-        img  = row["image"].convert("RGB")
-        img_id = row["id"]                        
+        row   = self.ds[idx]
+        img   = row["image"].convert("RGB")
+        img_id = row["id"]
 
         target = torch.zeros(80, dtype=torch.float32)
-        for cid in self.imgid2labels.get(img_id, []):
+        for cid in self.imgid2labels[img_id]:
             target[COCO14_ID_TO_IDX[cid]] = 1.0
 
         if self.transform:
