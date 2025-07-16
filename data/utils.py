@@ -30,7 +30,8 @@ class FeatureDataset(Dataset):
             feature_map=True, 
             name="dinov2", 
             name_dataset="unk",
-            load_ram=True):
+            load_ram=True,
+            precache_path=None):
         """
         Args:
             model (nn.Module): A PyTorch model used to extract features.
@@ -47,38 +48,44 @@ class FeatureDataset(Dataset):
         self.name = name
         self.name_dataset = name_dataset
 
-        if cache:
-            if cache_dir is None:
-                home_dir = os.path.expanduser('~')
-                cache_dir = os.path.join(home_dir, '.cache', 'feature_datasets')
-            os.makedirs(cache_dir, exist_ok=True)
+        if precache_path: #skip
+            print(f'Loading cached features from {precache_path}, load on ram: {load_ram}')
+            features, labels = torch.load(precache_path, map_location='cpu', mmap=load_ram)
 
-            hash = self._create_hash(dataset, model, feature_map)
-            file_name = os.path.join(cache_dir, hash + f'_{self.name}_{self.name_dataset}.pth')
+        else: # caching
+            if cache:
+                if cache_dir is None:
+                    home_dir = os.path.expanduser('~')
+                    cache_dir = os.path.join(home_dir, '.cache', 'feature_datasets')
+                os.makedirs(cache_dir, exist_ok=True)
 
-            if os.path.exists(file_name):
-                print(f'Loading cached features from {file_name}, load on ram: {load_ram}')
-                features, labels = torch.load(file_name, map_location='cpu', mmap=load_ram)
+                hash = self._create_hash(dataset, model, feature_map)
+                file_name = os.path.join(cache_dir, hash + f'_{self.name}_{self.name_dataset}.pth')
+
+                if os.path.exists(file_name):
+                    print(f'Loading cached features from {file_name}, load on ram: {load_ram}')
+                    features, labels = torch.load(file_name, map_location='cpu', mmap=load_ram)
+
+                else:
+                    features, labels = self._extract_features(
+                        model=model,
+                        dataset=dataset,
+                        batch_size=batch_size,
+                        num_workers=num_workers,
+                        device=device,
+                        feature_map=feature_map,
+                    )
+                    print('Saving features to cache file', file_name)
+                    torch.save((features, labels), file_name)
             else:
-                features, labels = self._extract_features(
-                    model=model,
-                    dataset=dataset,
-                    batch_size=batch_size,
-                    num_workers=num_workers,
-                    device=device,
-                    feature_map=feature_map,
-                )
-                print('Saving features to cache file', file_name)
-                torch.save((features, labels), file_name)
-        else:
-            features, labels = self._extract_features(model, dataset, batch_size, num_workers, device, feature_map)
+                features, labels = self._extract_features(model, dataset, batch_size, num_workers, device, feature_map)
 
         self.features = features
         self.labels = labels
 
     def __len__(self) -> int:
         if isinstance(self.features, dict):
-            return len(self.features['cls_features'])
+            return len(list(self.features.values())[0])
         return len(self.features)
 
     def __getitem__(self, idx: int):
@@ -265,7 +272,7 @@ class EATTransforms():
         
         # Convert to mel-spectrogram
         mel = torchaudio.compliance.kaldi.fbank(
-            waveform.unsqueeze(0),
+            waveform,
             htk_compat=True,
             sample_frequency=self.sample_rate,
             use_energy=False,

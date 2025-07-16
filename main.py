@@ -18,10 +18,7 @@ def main(args):
     train_ds, test_ds, num_classes = build_dataset(args)
     print(len(train_ds))
 
-    if isinstance(train_ds[0][0], dict):
-        feature_dim = len(train_ds[0][0]['cls_features'])
-    else: 
-        feature_dim = len(train_ds[0][0])
+    feature_dim = args.backbone.feature_dim
     
     # # Get indices for each class
     # labels = torch.tensor([label for _, label in train_ds])
@@ -35,10 +32,10 @@ def main(args):
     #     perm = torch.randperm(len(class_indices))
     #     subset_indices.extend(class_indices[perm[:samples_per_class]].tolist())
     
-    #train_ds = torch.utils.data.Subset(train_ds, subset_indices)
-    #print(len(train_ds))
+    # train_ds = torch.utils.data.Subset(train_ds, subset_indices)
+    # print(len(train_ds))
 
-    #train_ds = torch.utils.data.Subset(train_ds, torch.randperm(len(train_ds))[:5_000])
+    #train_ds = torch.utils.data.Subset(train_ds, torch.randperm(len(train_ds))[:10_000])
 
     datamodule = ImageDataModule( #TODO: rename
         train_dataset=train_ds,

@@ -38,7 +38,7 @@ class ImageClassifier(L.LightningModule, ABC):
     
     def forward(self, batch):
         if isinstance(batch, dict):
-            cls_features = batch['cls_features']
+            cls_features = batch['cls_features'] if 'cls_features' in batch else None
             patch_features = batch['patch_features'] if self.use_patch_features else None
             
             if self.use_patch_features and patch_features is not None:
@@ -91,7 +91,7 @@ class ImageClassifier(L.LightningModule, ABC):
     def on_validation_epoch_end(self):
         predictions = torch.cat(self.val_predictions)
         targets = torch.cat(self.val_targets)
-        try: #quick fix for multilabel
+        try: #quick fix for multilabel #TODO FIX
             score = self.val_metrics(predictions, targets)
             metric_name = "val_acc"
         except:

@@ -68,7 +68,7 @@ class _AS20KDataset(Dataset):
         return len(self.dataset)
     
     def __getitem__(self, idx):
-        input = self.dataset[idx]["audio"]["array"]
+        input = self.dataset[idx]["audio"]["array"].get_all_samples().data #hf 4.0.0
         y = self.dataset[idx]["human_labels"]
 
         if self.transform is not None: 

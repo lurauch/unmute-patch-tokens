@@ -1,5 +1,5 @@
 defaults: 
-  - head: attentive
+  - head: prototypical
   # - backbone: capi_large
   - backbone: eat_base
   #- backbone: dinov2_large
@@ -15,11 +15,11 @@ hydra:
   verbose: false
   
 seed: 1
-experiment_name: probe_${dataset.name} 
+experiment_name: audio_probe_${dataset.name} 
 mlflow_uri: sqlite:///test.db
 
 dataset: 
-  name: AS-20k
+  name: FSD50K
   path: /home/datasets
   cache_features: True
   num_workers: 0 
@@ -35,10 +35,28 @@ trainer:
   enable_checkpointing: False
 
 datamodule: 
-  train_batch_size: 256
-  predict_batch_size: 256
+  train_batch_size: 128
+  predict_batch_size: 128
 
+
+
+#base
+precache_path_train: /home/datasets/4792e433597d3cc2faf21582600e2a59_eat_base_FSD50K.pth
+precache_path_test: /home/datasets/c0e706b928f5caede23c85bfa4463b1c_eat_base_FSD50K.pth
+
+#large
+# precache_path_train: /home/datasets/326ea5fbcf613b4d100d7570357c5251_eat_large_FSD50K.pth
+# precache_path_test: /home/datasets/dbacfa663f0fc9059c3d3b5ab849e25a_eat_large_FSD50K.pth
+
+#proto
 optimizer: 
   name: AdamW
-  lr: 0.0005
-  weight_decay: 5e-4
+  lr: 0.01
+  prototype_lr: 0.04
+  weight_decay: 5e-5
+
+# #attentive
+# optimizer: 
+#   name: AdamW
+#   lr: 0.0001
+#   weight_decay: 5e-4

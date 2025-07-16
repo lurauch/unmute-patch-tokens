@@ -1,0 +1,7 @@
+name: eat_large
+size: large
+feature_dim: 1024
+sample_rate: 16000
+target_length: 1024
+norm_mean: -4.268
+norm_std: 4.569

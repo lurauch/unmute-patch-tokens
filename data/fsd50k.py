@@ -1,0 +1,77 @@
+import torch
+import numpy as np
+import os
+import soundfile as sf
+from torch.utils.data import Dataset
+from datasets import load_dataset
+from data.base import BaseData, BaseTransforms
+
+
+class FSD50K(BaseData):
+    """FSD50K dataset for audio classification"""
+    
+    def __init__(self,
+                 dataset,
+                 transforms: BaseTransforms = None,
+                 val_split: float = 0.0,
+                 seed: int = None) -> None:
+        self.dataset = dataset
+        self.transforms = transforms if transforms is not None else None
+        self.train_transform = self.transforms.train_transform if self.transforms else None
+        self.eval_transform = self.transforms.eval_transform if self.transforms else None
+        super().__init__(dataset, val_split, seed)
+
+    @property
+    def num_classes(self):
+        # FSD50K has 200 classes (AudioSet classes)
+        return 200
+
+    def download_datasets(self):
+        pass
+
+    @property
+    def full_train_dataset(self):
+        return _FSD50KDataset(
+            dataset=self.dataset,
+            split="train",
+            transform=self.train_transform
+        )
+
+    @property
+    def full_train_dataset_eval_transforms(self):
+        return _FSD50KDataset(
+            dataset=self.dataset,
+            split="train",
+            transform=self.eval_transform
+        )
+
+    @property
+    def test_dataset(self):
+        return _FSD50KDataset(
+            dataset=self.dataset,
+            split="test",
+            transform=self.eval_transform
+        )
+
+
+class _FSD50KDataset(Dataset):
+    """Internal FSD50K dataset wrapper"""
+    
+    def __init__(self, dataset, split: str = "train", transform=None):
+        self.split = split
+        self.transform = transform
+        
+        # Load the dataset
+        self.dataset = dataset[split]
+        
+    def __len__(self):
+        return len(self.dataset)
+    
+    def __getitem__(self, idx):
+        input = self.dataset[idx]["audio"].get_all_samples().data #hf 4.0.0
+        y = self.dataset[idx]["labels"]
+
+        if self.transform is not None: 
+            input = self.transform(input)
+        
+        return input, y.long()
