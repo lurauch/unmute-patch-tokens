@@ -12,6 +12,7 @@ from data.coco14 import COCO14
 from data.ade20k import ADE20K
 from data.as20k import AS20K
 from data.fsd50k import FSD50K
+from data.desed import DESED
 from heads.linear import Linear
 from heads.mlp import MLP
 from heads.attentive import Attentive
@@ -25,10 +26,11 @@ from transformers import AutoModel
 from datasets import ClassLabel, Sequence, load_dataset, Audio
 import json
 import numpy as np
+from datasets import load_from_disk
 
 image_multiclass_datasets = ['cifar10','dopanim', 'dtd']
 image_multilabel_datasets = ['coco14', 'voc2007', "coco17", "ade20k"]
-audio_multilabel_datasets = ["AS-20k", "FSD50K"]
+audio_multilabel_datasets = ["AS-20k", "FSD50K", "desed"]
 
 
 def build_backbone(args):  
@@ -260,8 +262,20 @@ def build_audio_data(args):
             #     load_from_cache_file=True
             # )
 
+        elif args.dataset.name == "desed":
+            columns = ["audio", "labels"]
+
+            cache_dir = "/home/datasets/IDMT-FL/desed_multilabel_hf"
+            dataset = load_from_disk(cache_dir)
+
+            dataset.set_format("torch", columns=columns, output_all_columns=False)
+            dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, decode=True))
+
+            data = DESED(dataset, transforms=transforms)
+            
         else:
             raise NotImplementedError(f"Dataset {args.dataset.name} not implemented")
+        
     return data
 
 def build_model(args, num_features, num_classes):
@@ -290,12 +304,19 @@ def build_model(args, num_features, num_classes):
             d_out = 1)
     elif args.head.name == "prototypical":
         if args.dataset.name in image_multilabel_datasets or args.dataset.name in audio_multilabel_datasets:
+            # head = Prototypical_multi(
+            #     num_prototypes = args.head.num_prototypes,
+            #     channels_prototypes = num_features,
+            #     h_prototypes = 1,
+            #     w_prototypes = 1,
+            #     num_classes = num_classes,
+            # )
             head = Prototypical_multi(
-                num_prototypes = args.head.num_prototypes,
-                channels_prototypes = num_features,
-                h_prototypes = 1,
-                w_prototypes = 1,
-                num_classes = num_classes,
+                dim=num_features,
+                num_prototypes=args.head.num_prototypes,
+                num_classes=num_classes,
+                topk_k=getattr(args.head, 'topk_k', 1),
+                #add_on_layers_type=getattr(args.head, 'add_on_layers_type', 'upsample'),
             )
         else:
             head = Prototypical(
@@ -354,7 +375,7 @@ def build_model(args, num_features, num_classes):
         use_patch_features=args.head.use_patch_features,
         train_metrics=train_metrics,
         val_metrics=val_metrics,
-        orthogonality_loss=args.head.orthogonality_loss
+        orthogonality_loss=getattr(args.head, 'orthogonality_loss', False)
     )
     
     return model
