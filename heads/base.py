@@ -5,7 +5,7 @@ from abc import ABC, abstractmethod
 from lightning.pytorch.utilities.rank_zero import rank_zero_warn
 from torchmetrics import Accuracy
 
-class ImageClassifier(L.LightningModule, ABC):
+class FeatureClassifier(L.LightningModule, ABC):
     """Base class for Lightning classifiers using pre-extracted features."""
     
     def __init__(self, 

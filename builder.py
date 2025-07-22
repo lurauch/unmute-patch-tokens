@@ -32,7 +32,7 @@ from heads.mlp import MLP
 from heads.attentive import Attentive
 from heads.prototypical import Prototypical, Prototypical_multi
 from heads.efficient_probing import EfficientProbing
-from heads.base import ImageClassifier
+from heads.base import FeatureClassifier
 from heads.utils import AsymmetricLossMultiLabel, AsymmetricPolyLossMultiLabel
 
 image_multiclass_datasets = ['cifar10','dopanim', 'dtd']
@@ -400,7 +400,7 @@ def build_model(args, num_features, num_classes):
         val_metrics = Accuracy(task="multiclass", num_classes=num_classes)
         loss = nn.CrossEntropyLoss()
 
-    model = ImageClassifier(
+    model = FeatureClassifier(
         head, 
         criterion = loss,
         optimizer = optimizer, 

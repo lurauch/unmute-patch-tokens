@@ -1,7 +1,7 @@
 import lightning as L 
 from torch.utils.data import Dataset, DataLoader
 
-class ImageDataModule(L.LightningDataModule):
+class DataModule(L.LightningDataModule):
     def __init__(self, 
                  train_dataset: Dataset,
                  val_dataset: Dataset = None,

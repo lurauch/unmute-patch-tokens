@@ -1,13 +1,12 @@
 import sys
 import hydra
-import torch
 from omegaconf import OmegaConf
 import lightning as L 
 from lightning import seed_everything
-from lightning.pytorch.callbacks import RichProgressBar
+from lightning.pytorch.callbacks import RichProgressBar, RichModelSummary
 from lightning.pytorch.loggers import MLFlowLogger
 from builder import build_dataset, build_model, flatten_cfg
-from data.datamodule import ImageDataModule
+from data.datamodule import DataModule
 from datetime import datetime
 
 @hydra.main(version_base=None, config_path="configs", config_name="probe_audio.yaml")
@@ -20,24 +19,7 @@ def main(args):
 
     feature_dim = args.backbone.feature_dim
     
-    # # Get indices for each class
-    # labels = torch.tensor([label for _, label in train_ds])
-    # unique_labels = torch.unique(labels)
-    # samples_per_class = 50
-    
-    # # Get stratified subset indices
-    # subset_indices = []
-    # for label in unique_labels:
-    #     class_indices = torch.where(labels == label)[0]
-    #     perm = torch.randperm(len(class_indices))
-    #     subset_indices.extend(class_indices[perm[:samples_per_class]].tolist())
-    
-    # train_ds = torch.utils.data.Subset(train_ds, subset_indices)
-    # print(len(train_ds))
-
-    #train_ds = torch.utils.data.Subset(train_ds, torch.randperm(len(train_ds))[:10_000])
-
-    datamodule = ImageDataModule( #TODO: rename
+    datamodule = DataModule( #TODO: rename
         train_dataset=train_ds,
         val_dataset=test_ds,
         test_dataset=test_ds,
@@ -45,8 +27,12 @@ def main(args):
         predict_batch_size=args.datamodule.predict_batch_size,
     )
 
+    hparams = flatten_cfg(args)
     model = build_model(args, feature_dim, num_classes)
-    model.save_hyperparameters(flatten_cfg(args))
+
+    hparams["trainable_params"] = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    hparams["total_params"] = sum(p.numel() for p in model.parameters())
+    model.save_hyperparameters(hparams)
 
     if sys.gettrace():
         print("Debudding, no logging")
@@ -70,6 +56,7 @@ def main(args):
         enable_checkpointing=args.trainer.enable_checkpointing,
         callbacks=[
             RichProgressBar(),
+            RichModelSummary(max_depth=-1)
         ]
     )
 
@@ -85,3 +72,21 @@ if __name__ == "__main__":
 
 
 
+
+
+    # # Get indices for each class
+    # labels = torch.tensor([label for _, label in train_ds])
+    # unique_labels = torch.unique(labels)
+    # samples_per_class = 50
+    
+    # # Get stratified subset indices
+    # subset_indices = []
+    # for label in unique_labels:
+    #     class_indices = torch.where(labels == label)[0]
+    #     perm = torch.randperm(len(class_indices))
+    #     subset_indices.extend(class_indices[perm[:samples_per_class]].tolist())
+    
+    # train_ds = torch.utils.data.Subset(train_ds, subset_indices)
+    # print(len(train_ds))
+
+    #train_ds = torch.utils.data.Subset(train_ds, torch.randperm(len(train_ds))[:10_000])
