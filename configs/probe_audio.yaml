@@ -1,7 +1,9 @@
 defaults: 
   - head: prototypical
   # - backbone: capi_large
+  #- backbone: eat_base
   - backbone: eat_base
+  - dataset: spass
   #- backbone: dinov2_large
   #- backbone: imae_large
   - override hydra/job_logging: none
@@ -18,13 +20,13 @@ seed: 1
 experiment_name: audio_probe_${dataset.name} 
 mlflow_uri: sqlite:///test.db
 
-dataset: 
-  name: desed
-  path: /home/datasets
-  cache_features: True
-  num_workers: 0 
-  feature_map: True
-  load_ram: True
+# dataset: 
+#   name: fsd50k
+#   path: /home/datasets
+#   cache_features: True
+#   num_workers: 0 
+#   feature_map: True
+#   load_ram: True
 
 trainer:
   max_epochs: 30
@@ -51,11 +53,11 @@ datamodule:
 #proto
 optimizer: 
   name: AdamW
-  lr: 0.04
+  lr: 0.02
   prototype_lr: 0.04
   weight_decay: 5e-5
 
-# #attentive
+# # #attentive
 # optimizer: 
 #   name: AdamW
 #   lr: 0.0001

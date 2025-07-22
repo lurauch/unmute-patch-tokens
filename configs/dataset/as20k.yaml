@@ -1,0 +1,10 @@
+name: as-20k
+path: /home/datasets
+cache_features: True
+num_workers: 0 
+feature_map: True
+load_ram: True
+columns: ["audio", "human_labels"]
+hf_cache_path: /home/lrauch/projects/birdMAE/data/audioset_balanced
+save_to_disk_path: null
+ontology_path: /home/lrauch/projects/birdMAE/data/audioset_ontology_custom527.json

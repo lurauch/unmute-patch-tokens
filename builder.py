@@ -1,8 +1,19 @@
+# Core PyTorch
 import torch 
 import torch.nn as nn 
 import os
+
 import timm
+import numpy as np
+import json
+from transformers import AutoModel
+from omegaconf import OmegaConf
+from torchmetrics import Accuracy, AveragePrecision
+
+from datasets import ClassLabel, Sequence, load_dataset, Audio, load_from_disk
+
 from data.utils import FeatureDataset, DinoTransforms, EATTransforms
+
 from data.cifar10 import CIFAR10
 from data.dopanim import Dopanim
 from data.dtd import DTD
@@ -13,25 +24,20 @@ from data.ade20k import ADE20K
 from data.as20k import AS20K
 from data.fsd50k import FSD50K
 from data.desed import DESED
+from data.urban_sed import URBANSED
+from data.spass import SPASS
+
 from heads.linear import Linear
 from heads.mlp import MLP
 from heads.attentive import Attentive
 from heads.prototypical import Prototypical, Prototypical_multi
 from heads.efficient_probing import EfficientProbing
 from heads.base import ImageClassifier
-from torchmetrics import Accuracy, AveragePrecision
 from heads.utils import AsymmetricLossMultiLabel, AsymmetricPolyLossMultiLabel
-from omegaconf import OmegaConf
-from transformers import AutoModel
-from datasets import ClassLabel, Sequence, load_dataset, Audio
-import json
-import numpy as np
-from datasets import load_from_disk
 
 image_multiclass_datasets = ['cifar10','dopanim', 'dtd']
 image_multilabel_datasets = ['coco14', 'voc2007', "coco17", "ade20k"]
-audio_multilabel_datasets = ["AS-20k", "FSD50K", "desed"]
-
+audio_multilabel_datasets = ["as-20k", "fsd50k", "desed", "urban-sed", "spass"]
 
 def build_backbone(args):  
     if "dinov2" in args.backbone.name:
@@ -76,6 +82,75 @@ def build_backbone(args):
             )
 
         backbone = model.eval()
+    
+    elif "sslam" in args.backbone.name: 
+        cache_dir = os.path.join(args.dataset.path, "huggingface_cache")
+        sslam_dir = ("/home/datasets/audiomodels/sslam_base.pt") #TODO fix
+
+        model = AutoModel.from_pretrained(
+                "worstchan/EAT-base_epoch30_pretrain",
+                cache_dir=cache_dir,
+                trust_remote_code=True
+            )
+
+        def load_sslam_into_eat(
+            eat_model,
+            sslam_ckpt_path: str,
+            use_ema: bool = False,   # set True if you decide _ema contains a *state dict*; here it seems not.
+            strict_report: int = 20  # how many missing/unexpected keys to print
+        ):
+            raw = torch.load(sslam_ckpt_path, map_location="cpu")
+            sd_in = raw["model"] if isinstance(raw["model"], dict) else raw["model"].state_dict()
+
+            # If checkpoint stored EMA weights as a nested dict, optionally switch:
+            if use_ema and isinstance(sd_in.get("_ema"), dict):
+                sd_in = sd_in["_ema"]
+
+            converted = {}
+
+            for k, v in sd_in.items():
+                # Skip decoder & EMA blobs
+                if k.startswith("modality_encoders.IMAGE.decoder."):
+                    continue
+                if k == "_ema":
+                    continue
+
+                if k.startswith("modality_encoders.IMAGE.extra_tokens"):
+                    new_k = k.replace("modality_encoders.IMAGE.", "model.")
+                elif k.startswith("modality_encoders.IMAGE.local_encoder."):
+                    new_k = k.replace("modality_encoders.IMAGE.", "model.")
+                elif k.startswith("modality_encoders.IMAGE.fixed_positional_encoder."):
+                    new_k = k.replace("modality_encoders.IMAGE.", "model.")
+                elif k.startswith("modality_encoders.IMAGE.context_encoder.norm."):
+                    new_k = k.replace("modality_encoders.IMAGE.context_encoder.norm", "model.pre_norm")
+                elif k.startswith("blocks."):
+                    new_k = "model." + k   # add prefix
+                else:
+                    # Unknown key pattern – skip (log it)
+                    print(f"[WARN] Skipping unrecognized key: {k}")
+                    continue
+                converted[new_k] = v
+
+            eat_sd = eat_model.state_dict()
+
+            # (Optional) Sanity check: ensure qkv tensor shapes align
+            sample_qkv = next(k for k in converted if k.endswith("attn.qkv.weight"))
+            if converted[sample_qkv].shape != eat_sd[sample_qkv].shape:
+                raise ValueError(f"Shape mismatch for {sample_qkv}: "
+                                f"{converted[sample_qkv].shape} vs EAT {eat_sd[sample_qkv].shape}")
+
+            missing, unexpected = eat_model.load_state_dict(converted, strict=False)
+
+            print(f"Loaded SSLAM -> EAT. Missing={len(missing)} Unexpected={len(unexpected)}")
+            if missing:
+                print("First missing:", missing[:strict_report])
+            if unexpected:
+                print("First unexpected:", unexpected[:strict_report])
+
+            return eat_model, (missing, unexpected, converted)
+        
+        sslam_model,_ = load_sslam_into_eat(model, sslam_dir)
+        backbone = sslam_model.eval()
 
     else: 
         raise NotImplementedError(f"Backbone {args.backbone.name} not implemented")
@@ -83,44 +158,72 @@ def build_backbone(args):
 
 
 def build_dataset(args):
-    backbone = build_backbone(args)
 
-    if args.dataset.name in image_multiclass_datasets or args.dataset.name in image_multilabel_datasets:
-        data = build_image_data(args)
-    elif args.dataset.name in audio_multilabel_datasets:
-        data = build_audio_data(args)
-    else:
-        raise NotImplementedError(f"Dataset {args.dataset.name} not implemented")
-    
-    if args.dataset.cache_features: 
-        train_ds = FeatureDataset(
-            backbone, 
-            getattr(data, 'train_dataset', None),
-            cache=args.dataset.cache_features, 
-            cache_dir=args.dataset.path, 
-            feature_map=args.dataset.feature_map, 
-            name=args.backbone.name,
-            name_dataset=args.dataset.name,
+    # check if we are using precache features
+    using_precache = bool(
+        args.dataset.cache_features and 
+        hasattr(args, 'precache_path_train') and args.precache_path_train and
+        hasattr(args, 'precache_path_test') and args.precache_path_test
+    )
+
+    if using_precache:
+        # skip backbone/dataset loading 
+        print("Using precached features, skipping backbone and datasetloading")
+
+        validate_precache_path(args.precache_path_train, args.backbone.name, args.dataset.name, "train")
+        validate_precache_path(args.precache_path_test, args.backbone.name, args.dataset.name, "test")
+
+        train_ds = FeatureDataset.from_precache(
+            precache_path=args.precache_path_train,
             load_ram=args.dataset.load_ram,
-            precache_path=getattr(args, 'precache_path_train', None),
-            )
-        test_ds = FeatureDataset(
-            backbone, 
-            getattr(data, 'test_dataset', None),
-            cache=args.dataset.cache_features, 
-            cache_dir=args.dataset.path, 
-            feature_map=args.dataset.feature_map, 
-            name=args.backbone.name,
-            name_dataset=args.dataset.name,
-            precache_path=getattr(args, 'precache_path_test', None),
-            )
-        num_classes = data.num_classes
-    else:
-        train_ds = data.train_dataset
-        test_ds = data.test_dataset
-        num_classes = data.num_classes
+        )
+        test_ds = FeatureDataset.from_precache(
+            precache_path=args.precache_path_test,
+            load_ram=args.dataset.load_ram, #TODO: check this
+        )
+        
+        num_classes = len(train_ds.labels[0]) if len(train_ds.labels[0].shape) > 0 else max(train_ds.labels) + 1
 
-    return train_ds, test_ds, num_classes 
+        return train_ds, test_ds, num_classes
+
+    else:
+        backbone = build_backbone(args)
+
+        if args.dataset.name in image_multiclass_datasets or args.dataset.name in image_multilabel_datasets:
+            data = build_image_data(args)
+        elif args.dataset.name in audio_multilabel_datasets:
+            data = build_audio_data(args)
+        else:
+            raise NotImplementedError(f"Dataset {args.dataset.name} not implemented")
+
+        if args.dataset.cache_features: 
+            train_ds = FeatureDataset(
+                backbone, 
+                data.train_dataset,
+                cache=args.dataset.cache_features, 
+                cache_dir=args.dataset.path, 
+                feature_map=args.dataset.feature_map, 
+                name=args.backbone.name,
+                name_dataset=args.dataset.name,
+                load_ram=args.dataset.load_ram,
+                )
+            test_ds = FeatureDataset(
+                backbone, 
+                data.test_dataset,
+                cache=args.dataset.cache_features, 
+                cache_dir=args.dataset.path, 
+                feature_map=args.dataset.feature_map, 
+                name=args.backbone.name,
+                name_dataset=args.dataset.name,
+                )
+            num_classes = data.num_classes
+
+        else:
+            train_ds = data.train_dataset
+            test_ds = data.test_dataset
+            num_classes = data.num_classes
+
+        return train_ds, test_ds, num_classes 
 
 
 def build_image_data(args):
@@ -154,7 +257,7 @@ def build_image_data(args):
     return data
 
 def build_audio_data(args):
-    if "eat" in args.backbone.name:
+    if "eat" in args.backbone.name or "sslam" in args.backbone.name:
         transforms = EATTransforms(
             target_length=args.backbone.target_length,
             sample_rate=args.backbone.sample_rate,
@@ -164,118 +267,49 @@ def build_audio_data(args):
     else:
         raise NotImplementedError(f"No transforms implemented for backbone {args.backbone.name}")
     
-    if args.get("precache_path_train") and args.get("precache_path_test"):
-        if args.dataset.name == "AS-20k":
-            num_classes = 527
-        elif args.dataset.name == "FSD50K":
-            num_classes = 200
-        else:
-            raise NotImplementedError(f"Unknown dataset: {args.dataset.name}")
-        data = type("DummyData", (), {})()
-        data.num_classes = num_classes
-        print(f'Embeddings are loaded from cache directly!')
+    # checking for huggingface cached dataset first 
+    if hasattr(args.dataset, 'save_to_disk_path') and args.dataset.save_to_disk_path is not None:
+        print(f"Loading dataset directly from HuggingFace disk save: {args.dataset.save_to_disk_path}")
+        dataset = load_from_disk(args.dataset.save_to_disk_path)
+        dataset.set_format("torch", columns=args.dataset.columns, output_all_columns=False)
+        dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, decode=True))
 
-    else:
-        if args.dataset.name == "AS-20k":
-            columns = ["audio", "human_labels"]
-            cache_dir = "/home/lrauch/projects/birdMAE/data/audioset_balanced"
-            dataset = load_dataset("agkphysics/AudioSet", cache_dir=cache_dir)
-            
-            with open("/home/lrauch/projects/birdMAE/data/audioset_ontology_custom527.json", "r") as f: #TODO
-                ontology = json.load(f)
-            num_classes = len(ontology)
-            label_names = list(ontology.keys())
-            class_label = Sequence(ClassLabel(num_classes=num_classes, names=label_names))
-
-            dataset = dataset.cast_column("human_labels", class_label)
-            
-            dataset = dataset.map(
-                lambda batch: one_hot_encode(batch, columns, num_classes), 
-                batched=True, 
-                batch_size=1000, 
-                load_from_cache_file=True
-            )
-
-            # Remove corrupted rows from train and test splits
-            rows_to_remove_dict = {
-                "train": [15_759, 17_532],  # corrupted indices for train
-                "test": [6_182],            # corrupted index for test
-            }
-            for split in dataset.keys():
-                split_dataset = dataset[split]
-                rows_to_remove = rows_to_remove_dict.get(split, [])
-                if rows_to_remove:
-                    all_indices = list(range(len(split_dataset)))
-                    indices_to_keep = [i for i in all_indices if i not in rows_to_remove]
-                    dataset[split] = split_dataset.select(indices_to_keep)
-
-            dataset.set_format("torch", columns=columns, output_all_columns=False)
-            dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, mono=True, decode=True))
+        if args.dataset.name == "as-20k":
             data = AS20K(dataset, transforms=transforms)
-        
-        elif args.dataset.name == "FSD50K":
-            columns = ["audio", "labels"]
-            cache_dir = "/mnt/lrauch/datasets/FSD50k"
-            dataset = load_dataset("Chand0320/fsd50k_hf", cache_dir=cache_dir)
-
-            with open("/home/datasets/huggingface_cache/fsd50k_ontology.json", "r") as f: #TODO
-                ontology = json.load(f)
-            num_classes = len(ontology)
-            label_names = list(ontology.keys())
-            class_label = Sequence(ClassLabel(num_classes=num_classes, names=label_names))
-
-            def convert_labels_to_indices(batch, label_to_idx):
-                converted_labels = []
-                for labels_str in batch['labels']:
-                    if isinstance(labels_str, str):
-                        label_names = [label.strip() for label in labels_str.split(',')]
-                        indices = [label_to_idx[label] for label in label_names if label in label_to_idx]
-                        converted_labels.append(indices)
-                    else:
-                        converted_labels.append([])
-                return {'labels': converted_labels}
-            
-            dataset = dataset.map(
-                lambda batch: convert_labels_to_indices(batch, ontology),
-                batched=True,
-                batch_size=1000,
-                load_from_cache_file=True,
-            )
-
-
-            dataset = dataset.cast_column("labels", class_label)
-
-            dataset = dataset.map(
-                lambda batch: one_hot_encode(batch, columns, num_classes), 
-                batched=True, 
-                batch_size=1000, 
-                load_from_cache_file=True
-            )
-            dataset.set_format("torch", columns=columns, output_all_columns=False)
-            dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, decode=True))
+        elif args.dataset.name == "fsd50k":
             data = FSD50K(dataset, transforms=transforms)
-
-            # dataset = dataset.map(
-            #     lambda batch: one_hot_encode(batch, columns, num_classes), 
-            #     batched=True, 
-            #     batch_size=1000, 
-            #     load_from_cache_file=True
-            # )
-
         elif args.dataset.name == "desed":
-            columns = ["audio", "labels"]
-
-            cache_dir = "/home/datasets/IDMT-FL/desed_multilabel_hf"
-            dataset = load_from_disk(cache_dir)
-
-            dataset.set_format("torch", columns=columns, output_all_columns=False)
-            dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, decode=True))
-
             data = DESED(dataset, transforms=transforms)
-            
+        elif args.dataset.name == "urban-sed":
+            data = URBANSED(dataset, transforms=transforms)
+        elif args.dataset.name == "spass":
+            data = SPASS(dataset, transforms=transforms)
         else:
             raise NotImplementedError(f"Dataset {args.dataset.name} not implemented")
         
+    
+    else:
+        if args.dataset.name == "as-20k":
+            data = build_as20k_data(args, transforms)
+        
+        elif args.dataset.name == "FSD50K":
+            data = build_fsd50k_data(args, transforms)
+        
+        elif args.dataset.name in ["desed", "urban-sed", "spass"]: #TODO: make it proper loading with huggingface cache etc. redundant
+            dataset = load_from_disk(args.dataset.save_to_disk_path)
+            dataset.set_format("torch", columns=args.dataset.columns, output_all_columns=False)
+            dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, decode=True))
+
+            if args.dataset.name == "desed":
+                data = DESED(dataset, transforms=transforms)
+            elif args.dataset.name == "urban-sed":
+                data = URBANSED(dataset, transforms=transforms)
+            elif args.dataset.name == "spass":
+                data = SPASS(dataset, transforms=transforms)
+
+        else:
+            raise NotImplementedError(f"Dataset {args.dataset.name} not implemented")
+            
     return data
 
 def build_model(args, num_features, num_classes):
@@ -403,4 +437,104 @@ def one_hot_encode(batch, columns, num_classes):
     
     return {columns[1]: class_one_hot_matrix}
 
-        
+
+def validate_precache_path(path: str, backbone_name: str, dataset_name: str, split: str = ""):
+    """Validate that a precache path contains the expected backbone and dataset names.
+    
+    Args:
+        path: The precache path to validate
+        backbone_name: Expected backbone name (e.g., 'eat_large')
+        dataset_name: Expected dataset name (e.g., 'FSD50K')
+        split: Optional split name for error messages ('train' or 'test')
+    
+    Raises:
+        ValueError: If backbone or dataset name not found in path
+    """
+    path = path.lower()
+    backbone_name = backbone_name.lower()
+    dataset_name = dataset_name.lower()
+    
+    split_msg = f" ({split})" if split else ""
+    
+    if backbone_name not in path:
+        raise ValueError(f"Backbone '{backbone_name}' not found in precache path{split_msg}: {path}")
+    if dataset_name not in path:
+        raise ValueError(f"Dataset '{dataset_name}' not found in precache path{split_msg}: {path}")
+
+
+def build_as20k_data(args, transforms):
+    """Build AS-20K dataset from HuggingFace."""
+    dataset = load_dataset("agkphysics/AudioSet", cache_dir=args.dataset.hf_cache_path)
+    
+    with open(args.dataset.ontology_path, "r") as f: 
+        ontology = json.load(f)
+    num_classes = len(ontology)
+    label_names = list(ontology.keys())
+    class_label = Sequence(ClassLabel(num_classes=num_classes, names=label_names))
+
+    dataset = dataset.cast_column("human_labels", class_label)
+    
+    dataset = dataset.map(
+        lambda batch: one_hot_encode(batch, args.dataset.columns, num_classes), 
+        batched=True, 
+        batch_size=1000, 
+        load_from_cache_file=True
+    )
+
+    # Remove corrupted rows from train and test splits
+    rows_to_remove_dict = {
+        "train": [15_759, 17_532],  # corrupted indices for train
+        "test": [6_182],            # corrupted index for test
+    }
+    for split in dataset.keys():
+        split_dataset = dataset[split]
+        rows_to_remove = rows_to_remove_dict.get(split, [])
+        if rows_to_remove:
+            all_indices = list(range(len(split_dataset)))
+            indices_to_keep = [i for i in all_indices if i not in rows_to_remove]
+            dataset[split] = split_dataset.select(indices_to_keep)
+
+    dataset.set_format("torch", columns=args.dataset.columns, output_all_columns=False)
+    dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, mono=True, decode=True))
+    return AS20K(dataset, transforms=transforms)
+
+
+def build_fsd50k_data(args, transforms):
+    """Build FSD50K dataset from HuggingFace."""
+    dataset = load_dataset("Chand0320/fsd50k_hf", cache_dir=args.dataset.hf_cache_path)
+
+    with open(args.dataset.ontology_path, "r") as f:
+        ontology = json.load(f)
+    num_classes = len(ontology)
+    label_names = list(ontology.keys())
+    class_label = Sequence(ClassLabel(num_classes=num_classes, names=label_names))
+
+    def convert_labels_to_indices(batch, label_to_idx):
+        converted_labels = []
+        for labels_str in batch['labels']:
+            if isinstance(labels_str, str):
+                label_names = [label.strip() for label in labels_str.split(',')]
+                indices = [label_to_idx[label] for label in label_names if label in label_to_idx]
+                converted_labels.append(indices)
+            else:
+                converted_labels.append([])
+        return {'labels': converted_labels}
+    
+    dataset = dataset.map(
+        lambda batch: convert_labels_to_indices(batch, ontology),
+        batched=True,
+        batch_size=1000,
+        load_from_cache_file=True,
+    )
+
+    dataset = dataset.cast_column("labels", class_label)
+
+    dataset = dataset.map(
+        lambda batch: one_hot_encode(batch, args.dataset.columns, num_classes), 
+        batched=True, 
+        batch_size=1000, 
+        load_from_cache_file=True
+    )
+    dataset.set_format("torch", columns=args.dataset.columns, output_all_columns=False)
+    dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, decode=True))
+    return FSD50K(dataset, transforms=transforms)

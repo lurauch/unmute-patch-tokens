@@ -1,0 +1,10 @@
+name: fsd50k
+path: /home/datasets
+cache_features: True
+num_workers: 0 
+feature_map: True
+load_ram: True
+columns: ["audio", "labels"]
+hf_cache_path: /mnt/lrauch/datasets/FSD50k
+save_to_disk_path: null
+ontology_path: /home/datasets/huggingface_cache/fsd50k_ontology.json

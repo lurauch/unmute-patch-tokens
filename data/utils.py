@@ -31,7 +31,7 @@ class FeatureDataset(Dataset):
             name="dinov2", 
             name_dataset="unk",
             load_ram=True,
-            precache_path=None):
+    ):
         """
         Args:
             model (nn.Module): A PyTorch model used to extract features.
@@ -48,41 +48,47 @@ class FeatureDataset(Dataset):
         self.name = name
         self.name_dataset = name_dataset
 
-        if precache_path: #skip
-            print(f'Loading cached features from {precache_path}, load on ram: {load_ram}')
-            features, labels = torch.load(precache_path, map_location='cpu', mmap=load_ram)
+        if cache:
+            if cache_dir is None:
+                home_dir = os.path.expanduser('~')
+                cache_dir = os.path.join(home_dir, '.cache', 'feature_datasets')
+            os.makedirs(cache_dir, exist_ok=True)
 
-        else: # caching
-            if cache:
-                if cache_dir is None:
-                    home_dir = os.path.expanduser('~')
-                    cache_dir = os.path.join(home_dir, '.cache', 'feature_datasets')
-                os.makedirs(cache_dir, exist_ok=True)
+            hash = self._create_hash(dataset, model, feature_map)
+            file_name = os.path.join(cache_dir, hash + f'_{self.name}_{self.name_dataset}.pth')
 
-                hash = self._create_hash(dataset, model, feature_map)
-                file_name = os.path.join(cache_dir, hash + f'_{self.name}_{self.name_dataset}.pth')
-
-                if os.path.exists(file_name):
-                    print(f'Loading cached features from {file_name}, load on ram: {load_ram}')
-                    features, labels = torch.load(file_name, map_location='cpu', mmap=load_ram)
-
-                else:
-                    features, labels = self._extract_features(
-                        model=model,
-                        dataset=dataset,
-                        batch_size=batch_size,
-                        num_workers=num_workers,
-                        device=device,
-                        feature_map=feature_map,
-                    )
-                    print('Saving features to cache file', file_name)
-                    torch.save((features, labels), file_name)
+            if os.path.exists(file_name):
+                print(f'Loading cached features from {file_name}, load on ram: {load_ram}')
+                features, labels = torch.load(file_name, map_location='cpu', mmap=load_ram)
             else:
-                features, labels = self._extract_features(model, dataset, batch_size, num_workers, device, feature_map)
+                features, labels = self._extract_features(
+                    model=model,
+                    dataset=dataset,
+                    batch_size=batch_size,
+                    num_workers=num_workers,
+                    device=device,
+                    feature_map=feature_map,
+                )
+                print('Saving features to cache file', file_name)
+                torch.save((features, labels), file_name)
+        else:
+            features, labels = self._extract_features(model, dataset, batch_size, num_workers, device, feature_map)
 
         self.features = features
         self.labels = labels
 
+    @classmethod
+    def from_precache(cls, precache_path, load_ram=True):
+        """Create FeatureDataset directly from precached features."""
+        print(f'Loading cached features from {precache_path}, load on ram: {load_ram}')
+        features, labels = torch.load(precache_path, map_location='cpu', mmap=load_ram)
+        
+        instance = cls.__new__(cls)
+        instance.features = features
+        instance.labels = labels
+        
+        return instance
+    
     def __len__(self) -> int:
         if isinstance(self.features, dict):
             return len(list(self.features.values())[0])
@@ -153,7 +159,7 @@ class FeatureDataset(Dataset):
                     global_token, _, patch_tokens = model(images)
                     cls_token = global_token
                     patch_tokens = patch_tokens.permute(0,3,1,2) # [batch_size, hidden_dim, 16, 16]
-                elif "eat" in self.name:
+                elif "eat" in self.name or "sslam" in self.name:
                     features = model.extract_features(images) #normalization etc. is done in the model
                     cls_token = features[:,0]
                     patch_tokens = features[:,1:]
@@ -164,7 +170,7 @@ class FeatureDataset(Dataset):
 
                 cls_features.append(cls_token.detach().cpu().half())
                 patch_features.append(patch_tokens.detach().cpu().half())
-            else:
+            else: # not working yet
                 if "dinov2" in self.name:
                     cls_token = model.forward_features(images)["x_norm_clstoken"]
                 elif "imae" in self.name: 

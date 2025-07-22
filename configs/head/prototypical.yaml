@@ -20,7 +20,7 @@ name: prototypical
 use_patch_features: True
 lr_scheduler: CosineAnnealingLR
 scheduler_interval: step
-num_prototypes: 20
+num_prototypes: 30
 dim: ${backbone.feature_dim}
 topk_k: 1
 add_on_layers_type: upsample
