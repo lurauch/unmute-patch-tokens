@@ -4,3 +4,5 @@ outputs/
 start_mlflow.sh
 mlruns/
 *.db
+*.csv
+test.py
