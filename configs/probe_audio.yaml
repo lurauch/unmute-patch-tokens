@@ -2,8 +2,8 @@ defaults:
   - head: prototypical
   # - backbone: capi_large
   #- backbone: eat_base
-  - backbone: eat_base
-  - dataset: spass
+  - backbone: eat_large
+  - dataset: urban_sed
   #- backbone: dinov2_large
   #- backbone: imae_large
   - override hydra/job_logging: none
@@ -35,10 +35,11 @@ trainer:
   precision: bf16
   logger: mlflow
   enable_checkpointing: False
+  sanity_check: False
 
 datamodule: 
-  train_batch_size: 256
-  predict_batch_size: 256
+  train_batch_size: 128
+  predict_batch_size: 128
 
 
 

@@ -1,0 +1,94 @@
+defaults:
+  - probe_audio
+  - _self_
+
+trainer:
+  max_epochs: 20
+  enable_checkpointing: false
+  num_sanity_val_steps: 0
+
+n_trials: 100
+timeout: 3600  # 1 hour
+storage_path: optuna_experiments.db
+study_name: ${dataset.name}_${backbone.name}_${head.name}_study
+experiment_name: hyperopt_${dataset.name}_${backbone.name}
+
+search_space:
+  optimizer:
+    lr: [1e-4, 1e-2]
+    prototype_lr: [1e-4, 1e-2] 
+    weight_decay: [1e-5, 1e-2]
+  head:
+    num_prototypes: [5, 10, 15, 20]
+  trainer:
+    max_epochs: [20,35]
+
+
+
+
+
+# defaults:
+#   - head: prototypical
+#   - backbone: eat_base
+#   - dataset: desed
+#   - override hydra/job_logging: none
+#   - override hydra/hydra_logging: none
+#   - _self_
+
+# hydra:
+#   run:
+#     dir: .
+#   output_subdir: null
+#   verbose: false
+  
+# seed: 1
+# mlflow_uri: sqlite:///test.db
+
+# # Override base config for optimization
+# trainer:
+#   max_epochs: 20  # Shorter for hyperparam search
+#   accelerator: gpu
+#   devices: 1
+#   precision: bf16
+#   logger: mlflow
+#   enable_checkpointing: false
+#   num_sanity_val_steps: 0
+
+# datamodule: 
+#   train_batch_size: 256
+#   predict_batch_size: 256
+
+# # Optimization settings
+# n_trials: 100
+# timeout: 3600  # 1 hour
+# storage_path: optuna_experiments.db
+# study_name: ${dataset.name}_${backbone.name}_${head.name}_study
+
+
+# # Search space configuration
+# search_space:
+#   optimizer:
+#     lr: [1e-5, 1e-1]           # [min, max] log scale
+#     prototype_lr: [1e-5, 1e-1] # [min, max] log scale  
+#     weight_decay: [1e-6, 1e-2] # [min, max] log scale
+  
+#   head:
+#     num_prototypes: [5, 50]    # [min, max] integer
+#     topk_k: [1, 5]             # [min, max] integer
+  
+#   datamodule:
+#     train_batch_size: [64, 128, 256, 512]  # categorical choices
+  
+#   trainer:
+#     max_epochs: [10, 30]       # [min, max] integer
+
+# experiment_name: hyperopt_${dataset.name}_${backbone.name}
+
+# # Base optimizer settings (will be overridden during optimization)
+# optimizer: 
+#   name: AdamW
+#   lr: 0.004
+#   prototype_lr: 0.004
+#   weight_decay: 5e-5
+
+# configs/optimize.yaml - MUCH SIMPLER

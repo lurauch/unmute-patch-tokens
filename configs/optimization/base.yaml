@@ -1,0 +1,34 @@
+defaults:
+  - /probe_audio  # Inherit from base config
+  - _self_
+
+# Override base config for optimization
+trainer:
+  max_epochs: 20  # Shorter for hyperparam search
+  enable_checkpointing: false
+  logger: mlflow
+
+# Optimization settings
+n_trials: 100
+timeout: 3600  # 1 hour
+study_name: ${dataset.name}_${backbone.name}_study
+storage_path: optuna_${dataset.name}.db
+
+# Search space configuration
+search_space:
+  optimizer:
+    lr: [1e-3, 1e-2]           # [min, max] log scale
+    prototype_lr: [1e-3, 1e-2] # [min, max] log scale  
+    weight_decay: [1e-5, 1e-2] # [min, max] log scale
+  
+  head:
+    num_prototypes: [5, 20]    # [min, max] integer
+    #topk_k: [1, 5]             # [min, max] integer
+  
+  # datamodule:
+  #   train_batch_size: [64, 128, 256, 512]  # categorical choices
+  
+  trainer:
+    max_epochs: [20, 30]       # [min, max] integer
+
+experiment_name: hyperopt_${dataset.name}_${backbone.name}
