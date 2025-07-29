@@ -9,35 +9,43 @@ from lightning.pytorch.callbacks import RichProgressBar
 from optuna.pruners import MedianPruner
 from util import HybridSampler
 
-def objective(trial, base_cfg, experiment_name):  # Pass experiment_name, not experiment_id
+def objective(trial, base_cfg, experiment_name):
     """Define the objective function for Optuna optimization."""
     
     search_space = base_cfg.search_space
     
+    # Common parameters for all head types
     lr = trial.suggest_float("optimizer.lr", *search_space.optimizer.lr, log=True)
-    prototype_lr = trial.suggest_float("optimizer.prototype_lr", *search_space.optimizer.prototype_lr, log=True)
     weight_decay = trial.suggest_float("optimizer.weight_decay", *search_space.optimizer.weight_decay, log=True)
+    max_epochs = trial.suggest_categorical("trainer.max_epochs", search_space.trainer.max_epochs)
     
-    num_prototypes = trial.suggest_int("head.num_prototypes", *search_space.head.num_prototypes)
-    #opk_k = trial.suggest_int("head.topk_k", *search_space.head.topk_k)
+    # Head-specific parameters
+    prototype_lr = None
+    num_prototypes = None
     
-   # batch_size = trial.suggest_categorical("datamodule.train_batch_size", search_space.datamodule.train_batch_size)
-    max_epochs = trial.suggest_int("trainer.max_epochs", *search_space.trainer.max_epochs)
+    if base_cfg.head.name == "prototypical":
+        if hasattr(search_space.optimizer, 'prototype_lr'):
+            prototype_lr = trial.suggest_float("optimizer.prototype_lr", *search_space.optimizer.prototype_lr, log=True)
+        if hasattr(search_space.head, 'num_prototypes'):
+            num_prototypes = trial.suggest_categorical("head.num_prototypes", search_space.head.num_prototypes)
     
     # Create config for this trial
     cfg = base_cfg.copy()
     
-    # Override with trial parameters
+    # Override with trial parameters (common)
     cfg.optimizer.lr = lr
-    cfg.optimizer.prototype_lr = prototype_lr
     cfg.optimizer.weight_decay = weight_decay
-    cfg.head.num_prototypes = num_prototypes
-    #cfg.head.topk_k = topk_k
-    #cfg.datamodule.train_batch_size = batch_size
     cfg.trainer.max_epochs = max_epochs
     
+    # Override prototypical-specific parameters only if applicable
+    if base_cfg.head.name == "prototypical":
+        if prototype_lr is not None:
+            cfg.optimizer.prototype_lr = prototype_lr
+        if num_prototypes is not None:
+            cfg.head.num_prototypes = num_prototypes
+    
     try:
-        trainer, val_metric = train_and_evaluate(cfg, trial, experiment_name)  # Pass experiment_name
+        trainer, val_metric = train_and_evaluate(cfg, trial, experiment_name)
         return val_metric
         
     except Exception as e:

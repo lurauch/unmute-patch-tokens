@@ -1,0 +1,35 @@
+# @package _global_
+
+# Override base config for optimization
+trainer:
+  max_epochs: 20  # Shorter for hyperparam search
+  enable_checkpointing: false
+  logger: mlflow
+  num_sanity_val_steps: 0
+
+optimizer: 
+  name: AdamW
+  lr: 0.0001
+  weight_decay: 5e-4
+  
+# Optimization settings
+n_trials: 100
+timeout: 3600  # 1 hour
+study_name: ${dataset.name}_${backbone.name}_study
+storage_path: optuna_${dataset.name}.db
+experiment_name: hyperopt_${dataset.name}_${backbone.name}
+
+# Search space configuration
+search_space:
+  optimizer:
+    lr: [1e-5, 1e-3]           # [min, max] log scale
+    weight_decay: [1e-5, 1e-2] # [min, max] log scale
+  
+
+  
+  # datamodule:
+  #   train_batch_size: [64, 128, 256, 512]  # categorical choices
+  
+  trainer:
+    max_epochs: [20, 30]       # [min, max] integer
+

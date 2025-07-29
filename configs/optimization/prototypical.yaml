@@ -1,6 +1,4 @@
-defaults:
-  - /probe_audio  # Inherit from base config
-  - _self_
+# @package _global_
 
 # Override base config for optimization
 trainer:

@@ -1,5 +1,6 @@
 defaults:
   - probe_audio
+  - optimization: prototypical
   - _self_
 
 trainer:
@@ -7,7 +8,7 @@ trainer:
   enable_checkpointing: false
   num_sanity_val_steps: 0
 
-n_trials: 100
+n_trials: 30
 timeout: 3600  # 1 hour
 storage_path: optuna_experiments.db
 study_name: ${dataset.name}_${backbone.name}_${head.name}_study
@@ -19,9 +20,9 @@ search_space:
     prototype_lr: [1e-4, 1e-2] 
     weight_decay: [1e-5, 1e-2]
   head:
-    num_prototypes: [5, 10, 15, 20]
+    num_prototypes: [5, 10, 15, 20]  
   trainer:
-    max_epochs: [20,35]
+    max_epochs: [20, 25, 30, 35]
 
 
 

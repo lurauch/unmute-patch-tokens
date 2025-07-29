@@ -138,8 +138,17 @@ class FeatureDataset(Dataset):
         labels = []
         
         for batch in tqdm(dataloader):
-            images = batch[0].to(device) # [batch_size, 3, 224, 224] for audio: [batch_size, 1, 1024, 128]
-            
+            if isinstance(batch[0], dict):
+                # BEATs, processing in model
+                audio_data = {
+                    'waveform': batch[0]['waveform'].to(device),
+                    'padding_mask': batch[0]['padding_mask'].to(device)
+                }
+                images = audio_data  
+            else:
+                # all others
+                images = batch[0].to(device) # [batch_size, 3, 224, 224] for audio: [batch_size, 1, 1024, 128]            
+
             if feature_map: 
                 if "dinov2" in self.name:
                     features = model.get_intermediate_layers(images, n=1, reshape=True, return_class_token=True, norm=True)[0]
@@ -159,7 +168,7 @@ class FeatureDataset(Dataset):
                     global_token, _, patch_tokens = model(images)
                     cls_token = global_token
                     patch_tokens = patch_tokens.permute(0,3,1,2) # [batch_size, hidden_dim, 16, 16]
-                elif "eat" in self.name or "sslam" in self.name:
+                elif "eat_base" in self.name or "eat_large" in self.name or "sslam" in self.name:
                     features = model.extract_features(images) #normalization etc. is done in the model
                     cls_token = features[:,0]
                     patch_tokens = features[:,1:]
@@ -167,6 +176,43 @@ class FeatureDataset(Dataset):
                     ps = model.model.local_encoder.proj.kernel_size[0]
                     H_ps, W_ps = T // ps, F // ps #TODO CHECK!
                     patch_tokens = patch_tokens.reshape(B, H_ps, W_ps, -1).permute(0, 3, 1, 2).contiguous() #batch, hidden_dim, 64, 8
+                elif "amae" in self.name: 
+                    features = model.forward_features(images)
+                    cls_token = features[:,0]
+                    patch_tokens = features[:,1:]
+                    B, _, T, F = images.shape
+                    ps = model.patch_embed.proj.kernel_size[0]
+                    H_ps, W_ps = T // ps, F // ps #TODO CHECK!
+                    patch_tokens = patch_tokens.reshape(B, H_ps, W_ps, -1).permute(0, 3, 1, 2).contiguous() #batch, hidden_dim, 64, 8
+                elif "beats" in self.name: 
+                    wav = images['waveform']
+                    padding_mask = images["padding_mask"]
+
+                    features, _ = model.extract_features(wav, padding_mask=padding_mask)
+
+                    cls_token = features.mean(dim=1)
+                    # Get patch embedding info to reconstruct spatial layout
+                    patch_size = model.patch_embedding.kernel_size[0]  # Should be 16x16 typically
+                    
+                    # BEATs internal mel-spec: 128 mel bins, with 10ms frame shift
+                    # For 10s audio (160k samples at 16kHz) -> ~1000 time frames
+                    # Calculate actual dimensions from the features
+                    B, seq_len, D = features.shape
+                    
+                    # Mel-spectrogram dimensions after patch embedding
+                    # We need to figure out H_patches and W_patches
+                    mel_freq_bins = 128  # Fixed in BEATs
+                    
+                    # Estimate time frames from sequence length and patch size
+                    # seq_len = (time_patches * freq_patches)
+                    freq_patches = mel_freq_bins // patch_size  # 128 // 16 = 8
+                    time_patches = seq_len // freq_patches
+                    
+                    # Reshape features back to spatial layout
+                    patch_tokens = features.reshape(B, time_patches, freq_patches, D)
+                    patch_tokens = patch_tokens.permute(0, 3, 1, 2).contiguous()  # [B, D, time_patches, freq_patches]
+
+
 
                 cls_features.append(cls_token.detach().cpu().half())
                 patch_features.append(patch_tokens.detach().cpu().half())
@@ -320,4 +366,84 @@ class EATTransforms():
             self.norm_mean, 
             self.norm_std, 
             augment=False
+        )
+    
+
+
+class BEATsTransforms():
+    def __init__(self, target_length=160_000, sample_rate=16_000, augment=False):
+        """
+        Audio transforms for BEATs models - minimal preprocessing since BEATs handles mel-spec conversion internally
+        
+        Args:
+            target_length (int): Target number of samples for waveform (160000 for 10s at 16kHz)
+            sample_rate (int): Target sample rate (16000 for BEATs)
+            augment (bool): Whether to apply data augmentation
+        """
+        self.target_length = target_length
+        self.sample_rate = sample_rate
+        self.augment = augment
+    
+    def __call__(self, audio_input):
+        if isinstance(audio_input, str):
+            # File path - load audio
+            wav, sr = sf.read(audio_input)
+            waveform = torch.tensor(wav).float()
+        elif isinstance(audio_input, tuple):
+            # Pre-loaded audio data as (waveform, sample_rate)
+            waveform, sr = audio_input
+            if not isinstance(waveform, torch.Tensor):
+                waveform = torch.tensor(waveform).float()
+        else:
+            # If already a tensor 
+            waveform = audio_input
+            sr = self.sample_rate
+        
+        # Ensure waveform is 1D
+        if waveform.dim() > 1:
+            waveform = waveform.squeeze()
+        
+        # Resample if needed
+        if sr != self.sample_rate:
+            waveform = torchaudio.functional.resample(waveform, sr, self.sample_rate)
+        
+        # Pad or truncate to target length
+        current_length = waveform.shape[0]
+        if current_length < self.target_length:
+            # Pad with zeros
+            padding = self.target_length - current_length
+            waveform = torch.nn.functional.pad(waveform, (0, padding))
+        else:
+            # Truncate
+            waveform = waveform[:self.target_length]
+        
+        # # Add batch dimension
+        # waveform = waveform.unsqueeze(0)  # shape: [1, target_length]
+        
+        # Create padding mask (True for padding, False for real audio)
+        padding_mask = torch.zeros(self.target_length).bool()
+        if current_length < self.target_length:
+            padding_mask[current_length:] = True
+        
+        return {
+            'waveform': waveform,
+            'padding_mask': padding_mask
+        } 
+
+        #return waveform
+    
+    @property
+    def train_transform(self):
+        return BEATsTransforms(
+            self.target_length, 
+            self.sample_rate, 
+            augment=False  # Enable augmentation for training
+        )
+    
+    @property
+    def eval_transform(self):
+        return BEATsTransforms(
+            self.target_length, 
+            self.sample_rate, 
+            augment=False  # No augmentation for evaluation
         )

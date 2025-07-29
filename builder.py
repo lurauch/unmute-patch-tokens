@@ -12,7 +12,7 @@ from torchmetrics import Accuracy, AveragePrecision
 
 from datasets import ClassLabel, Sequence, load_dataset, Audio, load_from_disk
 
-from data.utils import FeatureDataset, DinoTransforms, EATTransforms
+from data.utils import FeatureDataset, DinoTransforms, EATTransforms, BEATsTransforms
 
 from data.cifar10 import CIFAR10
 from data.dopanim import Dopanim
@@ -38,6 +38,8 @@ from heads.utils import AsymmetricLossMultiLabel, AsymmetricPolyLossMultiLabel
 image_multiclass_datasets = ['cifar10','dopanim', 'dtd']
 image_multilabel_datasets = ['coco14', 'voc2007', "coco17", "ade20k"]
 audio_multilabel_datasets = ["as-20k", "fsd50k", "desed", "urban-sed", "spass"]
+
+audio_models = ["eat", "sslam", "amae", "beats"]
 
 def build_backbone(args):  
     if "dinov2" in args.backbone.name:
@@ -65,7 +67,7 @@ def build_backbone(args):
         torch.hub.set_dir(torch_hub_dir)
         backbone = torch.hub.load('facebookresearch/capi:main', 'capi_vitl14_lvd')
     
-    elif "eat" in args.backbone.name: 
+    elif args.backbone.name == "eat_base" or args.backbone.name == "eat_large": 
         cache_dir = os.path.join(args.dataset.path, "huggingface_cache")
 
         if args.backbone.size == "base":
@@ -151,6 +153,24 @@ def build_backbone(args):
         
         sslam_model,_ = load_sslam_into_eat(model, sslam_dir)
         backbone = sslam_model.eval()
+    
+    elif "amae" in args.backbone.name:
+        cache_dir = os.path.join(args.dataset.path, "huggingface_cache")
+
+        if args.backbone.size == "base":
+            model = timm.create_model(
+                "hf_hub:gaunernst/vit_base_patch16_1024_128.audiomae_as2m", 
+                pretrained=True)
+
+        backbone = model.eval()
+    
+    elif "beats" in args.backbone.name: 
+        from backbones.beats.BEATs import BEATs, BEATsConfig
+        ckpt = torch.load(args.backbone.ckpt_path, map_location="cpu")
+        model = BEATs(BEATsConfig(ckpt["cfg"]))
+        model.load_state_dict(ckpt["model"])
+
+        backbone = model.eval()
 
     else: 
         raise NotImplementedError(f"Backbone {args.backbone.name} not implemented")
@@ -257,13 +277,19 @@ def build_image_data(args):
     return data
 
 def build_audio_data(args):
-    if "eat" in args.backbone.name or "sslam" in args.backbone.name:
-        transforms = EATTransforms(
-            target_length=args.backbone.target_length,
-            sample_rate=args.backbone.sample_rate,
-            norm_mean=args.backbone.norm_mean,
-            norm_std=args.backbone.norm_std
-        )
+    if any(model in args.backbone.name for model in audio_models):
+        if "beats" in args.backbone.name:
+            transforms = BEATsTransforms(
+                target_length=args.backbone.target_length,
+                sample_rate=args.backbone.sample_rate,
+            )
+        else: #eat, sslam, amae
+            transforms = EATTransforms(
+                target_length=args.backbone.target_length,
+                sample_rate=args.backbone.sample_rate,
+                norm_mean=args.backbone.norm_mean,
+                norm_std=args.backbone.norm_std
+            )
     else:
         raise NotImplementedError(f"No transforms implemented for backbone {args.backbone.name}")
     
