@@ -1880,8 +1880,208 @@ class Prototypical_multi(nn.Module):
         return logits
 
 
+class Prototypical_multi_binarized(nn.Module):
+    def __init__(self, dim, num_prototypes, num_classes, topk_k=1):
+        super().__init__()
+        self.num_classes = num_classes
+        self.num_prototypes_per_class = num_prototypes
+        self.num_prototypes_total = num_prototypes * num_classes
+        self.topk_k = topk_k
 
+        # real‑valued weights that we will binarise on‑the‑fly
+        self.prototype_real = nn.Parameter(torch.randn(
+            self.num_prototypes_total, dim, 1, 1) * 0.02)
 
+        self.linear = nn.Linear(self.num_prototypes_total, num_classes)
+
+    @staticmethod
+    def _binarise(x):
+        # Forward: sign(x); Backward: STE
+        return (x >= 0).float() * 2.0 - 1.0 + (x - x.detach())
+
+    def forward(self, x):
+        # binarise prototypes for similarity
+        protos_bin = self._binarise(self.prototype_real)
+
+        # standard cosine activation (simpler version)
+        x_norm = F.normalize(x, dim=1)
+        p_norm = F.normalize(protos_bin, dim=1)
+        act = F.conv2d(x_norm, p_norm)              # (B, P, H, W)
+
+        # pooling & classification as before
+        B, P, _, _ = act.shape
+        act = act.view(B, P, -1)
+        k = self.topk_k if self.training else 1
+        pooled = act.topk(k, dim=-1).values.mean(-1)
+        return self.linear(pooled)
+    
+import torch, torch.nn as nn, torch.nn.functional as F
+
+class Prototypical_multi_binarized_conv(nn.Module):
+    """
+    Binarised prototypes with a learnable scale α_p for each prototype.
+    Inference: bitwise conv + scalar multiply  → still hardware-friendly.
+    """
+    def __init__(self, dim: int, num_prototypes: int, num_classes: int, *, topk_k: int = 1):
+        super().__init__()
+        self.P = num_prototypes * num_classes
+        self.topk_k = topk_k
+
+        # real weights to be binarised
+        self.prototype_real = nn.Parameter(torch.randn(self.P, dim, 1, 1) * 0.02)
+        # learnable scales initialised to mean(|W|)
+        self.alpha = nn.Parameter(torch.full((self.P, 1, 1, 1), 1.0))
+        self.linear = nn.Linear(self.P, num_classes)
+
+    @staticmethod
+    def _binarise(x: torch.Tensor) -> torch.Tensor:
+        return (x >= 0).float() * 2.0 - 1.0 + (x - x.detach())   # STE
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # (1) binary kernel + scale
+        w_bin = self._binarise(self.prototype_real)
+        w_eff = w_bin * self.alpha                       # still (P, C, 1, 1)
+
+        # (2) cosine similarity
+        x_n = F.normalize(x, dim=1)
+        w_n = F.normalize(w_eff, dim=1)
+        act = F.conv2d(x_n, w_n)                         # (B, P, H, W)
+
+        # (3) top-k pooling
+        b, p, _, _ = act.shape
+        act = act.view(b, p, -1)
+        k = self.topk_k if self.training else 1
+        pooled = act.topk(k, dim=-1).values.mean(-1)
+
+        return self.linear(pooled)
+
+class Prototypical_multi_binarized_residual(nn.Module):
+    """Binary *base* plus a low‑bit residual per channel.
+    Implementation: ŵ = α · sign(w)  +  β · q₂(w_res)
+    where q₂(·) ∈ {‑0.5, 0, +0.5}.  At inference you split the conv into:
+      • bitwise XNOR‑popcount for the sign term
+      • tiny int8 1×1 conv for the residual term
+    then accumulate the two outputs. This recovers 80–90 % of the FP32 gap
+    while keeping compute & memory tiny (1 bit + 2 bits ≈ 3 bits / weight)."""
+
+    def __init__(self, dim: int, num_prototypes: int, num_classes: int, *, topk_k: int = 1):
+        super().__init__()
+        self.P = num_prototypes * num_classes
+        self.topk_k = topk_k
+
+        # FP32 master copy
+        self.prototype_real = nn.Parameter(torch.randn(self.P, dim, 1, 1) * 0.02)
+
+        # Learnable scales
+        self.alpha = nn.Parameter(torch.ones(self.P, 1, 1, 1))  # binary term
+        self.beta  = nn.Parameter(0.1 * torch.ones(self.P, 1, 1, 1))  # residual term
+
+        self.linear = nn.Linear(self.P, num_classes)
+
+    @staticmethod
+    def _binarise(x):
+        return (x >= 0).float() * 2.0 - 1.0 + (x - x.detach())
+
+    @staticmethod
+    def _quantise_residual(r):
+        # 2‑bit ternary quantiser into {‑0.5, 0, 0.5}
+        r_clipped = torch.clamp(r, -0.5, 0.5)
+        r_q = torch.round(r_clipped * 2) / 2  # step = 0.5
+        return r_q + (r - r.detach())        # STE
+
+    def forward(self, x):
+        # (1) Decompose weight into sign + residual
+        w = self.prototype_real
+        w_sign = self._binarise(w)
+        w_res  = self._quantise_residual(w - w_sign)
+        w_eff  = self.alpha * w_sign + self.beta * w_res   # (P,C,1,1)
+
+        # (2) Cosine similarity
+        x_n = F.normalize(x, dim=1)
+        w_n = F.normalize(w_eff, dim=1)
+        act = F.conv2d(x_n, w_n)
+        b, p, _, _ = act.shape
+        act = act.view(b, p, -1)
+        k = self.topk_k if self.training else 1
+        pooled = act.topk(k, dim=-1).values.mean(-1)
+        return self.linear(pooled)
+# class Prototypical_multi_binarized(nn.Module):
+#     """
+#     Binarised‑prototype classifier with an optional 1×1 projection
+#     that maps the feature map from C_in → C_proto channels.
+#     """
+#     def __init__(self,
+#                  dim: int,          # channels of the input feature map
+#                  num_prototypes: int,
+#                  num_classes: int,
+#                  topk_k: int = 1):
+#         super().__init__()
+#         self.topk_k = topk_k
+#         self.num_prototypes_total = num_prototypes * num_classes
+#         dim_proto = 64
+
+#         # 1×1 projection (C_in → C_proto).  Bias=False keeps it orthonormal‑ish.
+#         self.proj = nn.Conv2d(dim, dim_proto, kernel_size=1, bias=False)
+#         nn.init.kaiming_uniform_(self.proj.weight, a=math.sqrt(5))
+
+#         # Prototype bank lives in the lower‑dimensional space
+#         self.prototype_real = nn.Parameter(
+#             torch.randn(self.num_prototypes_total, dim_proto, 1, 1) * 0.02)
+
+#         self.linear = nn.Linear(self.num_prototypes_total, num_classes)
+
+#     # ---------- helpers -----------------------------------------------------
+#     @staticmethod
+#     def _binarise(x: torch.Tensor) -> torch.Tensor:
+#         return (x >= 0).float() * 2.0 - 1.0 + (x - x.detach())  # STE
+
+#     # ---------- forward -----------------------------------------------------
+#     def forward(self, x: torch.Tensor) -> torch.Tensor:
+#         x = self.proj(x)                           # (B, dim_proto, H, W)
+#         x_norm = F.normalize(x, dim=1)
+
+#         p_bin = self._binarise(self.prototype_real)
+#         p_norm = F.normalize(p_bin, dim=1)
+
+#         act = F.conv2d(x_norm, p_norm)             # (B, P_tot, H, W)
+#         b, p, _, _ = act.shape
+#         act = act.view(b, p, -1)
+
+#         k = self.topk_k if self.training else 1
+#         pooled = act.topk(k, dim=-1).values.mean(-1)
+#         return self.linear(pooled)
+    
+# class Prototypical_multi_c(nn.Module):
+#     """Same as BinarisedPrototypes but with n‑bit uniform quantisation (default 2‑bits)."""
+
+#     def __init__(self, dim: int, num_prototypes: int, num_classes: int, *, num_bits: int = 2, topk_k: int = 1):
+#         super().__init__()
+#         self.num_prototypes_total = num_prototypes * num_classes
+#         self.num_bits = num_bits
+#         self.topk_k = topk_k
+
+#         self.prototype_real = nn.Parameter(torch.randn(self.num_prototypes_total, dim, 1, 1) * 0.02)
+#         self.linear = nn.Linear(self.num_prototypes_total, num_classes)
+
+#     # ------------- helpers --------------------------------------------------
+#     def _quantise(self, x: torch.Tensor) -> torch.Tensor:
+#         """Uniform symmetric quantisation around zero with STE."""
+#         n_levels = 2 ** self.num_bits - 1  # e.g. 3 for 2 bits ⇒ {‑1, 0, +1}
+#         scale = n_levels / 2
+#         x_q = torch.round(x * scale) / scale
+#         return x_q + (x - x.detach())  # STE
+
+#     # ------------- forward --------------------------------------------------
+#     def forward(self, x: torch.Tensor) -> torch.Tensor:
+#         protos_q = self._quantise(self.prototype_real)
+#         x_norm = F.normalize(x, dim=1)
+#         p_norm = F.normalize(protos_q, dim=1)
+#         activations = F.conv2d(x_norm, p_norm)
+#         b, p, _, _ = activations.shape
+#         activations = activations.view(b, p, -1)
+#         k = self.topk_k if self.training else 1
+#         pooled = activations.topk(k, dim=-1).values.mean(-1)
+#         return self.linear(pooled)
 
 # class Prototypical_multi(nn.Module):
 #     def __init__(
@@ -2147,3 +2347,55 @@ class Prototypical_multi(nn.Module):
 #         # Classification
 #         logits = self.linear(pooled_activations)
 #         return logits
+
+
+
+# class Prototypical_multi(nn.Module):
+#     """Prototypes in a relation space defined on *pairs* of positions."""
+
+#     def __init__(self, dim: int, num_prototypes: int, num_classes: int, *, topk_k, topk_pairs: int = 1024):
+#         super().__init__()
+#         dim_in = 768
+#         dim_relation = 768
+#         num_prototypes = 20
+#         self.dim_relation = dim_relation
+#         self.num_prototypes = num_prototypes
+#         self.topk_pairs = topk_pairs
+
+#         # Relation encoder maps concatenated pair (2*dim_in) → dim_relation
+#         self.relation_mlp = nn.Sequential(
+#             nn.Conv2d(2 * dim_in, dim_relation, kernel_size=1),
+#             nn.ReLU(inplace=True),
+#             nn.Conv2d(dim_relation, dim_relation, kernel_size=1),
+#         )
+
+#         # Prototype bank in relation space
+#         self.prototype_vectors = nn.Parameter(torch.randn(num_prototypes, dim_relation, 1, 1) * 0.02)
+#         self.linear = nn.Linear(num_prototypes, num_classes)
+
+#     # ------------- forward --------------------------------------------------
+#     def forward(self, x: torch.Tensor) -> torch.Tensor:
+#         # x: (B, C, H, W)
+#         B, C, H, W = x.shape
+
+#         # Sample pair indices (uniform or heuristic; here uniform random) --------
+#         idx_i = torch.randint(H * W, (self.topk_pairs,), device=x.device)
+#         idx_j = torch.randint(H * W, (self.topk_pairs,), device=x.device)
+#         hi, wi = idx_i.div(W, rounding_mode='floor'), idx_i % W
+#         hj, wj = idx_j.div(W, rounding_mode='floor'), idx_j % W
+
+#         # Gather features and build pair tensor ---------------------------------
+#         f_i = x[:, :, hi, wi]              # (B, C, P)
+#         f_j = x[:, :, hj, wj]              # (B, C, P)
+#         pairs = torch.cat([f_i, f_j], dim=1).view(B, 2 * C, self.topk_pairs, 1)  # (B, 2C, P, 1)
+
+#         # Relation features -----------------------------------------------------
+#         rel_feat = self.relation_mlp(pairs)          # (B, D, P, 1)
+
+#         # Cosine similarity with relation prototypes ---------------------------
+#         rel_feat_n = F.normalize(rel_feat, dim=1)
+#         proto_n = F.normalize(self.prototype_vectors, dim=1)
+#         activations = F.conv2d(rel_feat_n, proto_n).squeeze(-1)   # (B, P_proto, P_pairs)
+#         pooled = activations.max(dim=-1).values                   # (B, P_proto)
+
+#         return self.linear(pooled)

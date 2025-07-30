@@ -343,8 +343,6 @@ def build_audio_data(args):
             transforms = BEATsTransforms(
                 target_length=args.backbone.target_length,
                 sample_rate=args.backbone.sample_rate,
-                norm_mean=args.backbone.norm_mean,
-                norm_std=args.backbone.norm_std
             )
         
         elif "asit" in args.backbone.name:
@@ -457,6 +455,14 @@ def build_model(args, num_features, num_classes):
                 w_prototypes = 1,
                 num_classes = num_classes,
             )
+    elif args.head.name == "prototypical_binarized":
+        from heads.prototypical import Prototypical_multi_binarized
+        head = Prototypical_multi_binarized(
+            dim=num_features,
+            num_prototypes=args.head.num_prototypes,
+            num_classes=num_classes,
+            topk_k=getattr(args.head, 'topk_k', 1),
+        )
     else:
         raise NotImplementedError()
     
