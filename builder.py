@@ -12,7 +12,7 @@ from torchmetrics import Accuracy, AveragePrecision
 
 from datasets import ClassLabel, Sequence, load_dataset, Audio, load_from_disk
 
-from data.utils import FeatureDataset, DinoTransforms, EATTransforms, BEATsTransforms
+from data.utils import FeatureDataset, DinoTransforms, EATTransforms, BEATsTransforms, ASiTTransforms
 
 from data.cifar10 import CIFAR10
 from data.dopanim import Dopanim
@@ -39,7 +39,7 @@ image_multiclass_datasets = ['cifar10','dopanim', 'dtd']
 image_multilabel_datasets = ['coco14', 'voc2007', "coco17", "ade20k"]
 audio_multilabel_datasets = ["as-20k", "fsd50k", "desed", "urban-sed", "spass"]
 
-audio_models = ["eat", "sslam", "amae", "beats"]
+audio_models = ["eat", "sslam", "amae", "beats", "asit"]
 
 def build_backbone(args):  
     if "dinov2" in args.backbone.name:
@@ -87,13 +87,12 @@ def build_backbone(args):
     
     elif "sslam" in args.backbone.name: 
         cache_dir = os.path.join(args.dataset.path, "huggingface_cache")
-        sslam_dir = ("/home/datasets/audiomodels/sslam_base.pt") #TODO fix
 
         model = AutoModel.from_pretrained(
                 "worstchan/EAT-base_epoch30_pretrain",
                 cache_dir=cache_dir,
                 trust_remote_code=True
-            )
+            ) # load eat model as base
 
         def load_sslam_into_eat(
             eat_model,
@@ -151,7 +150,7 @@ def build_backbone(args):
 
             return eat_model, (missing, unexpected, converted)
         
-        sslam_model,_ = load_sslam_into_eat(model, sslam_dir)
+        sslam_model,_ = load_sslam_into_eat(model, args.backbone.ckpt_path)
         backbone = sslam_model.eval()
     
     elif "amae" in args.backbone.name:
@@ -171,7 +170,69 @@ def build_backbone(args):
         model.load_state_dict(ckpt["model"])
 
         backbone = model.eval()
-
+    
+    elif "asit" in args.backbone.name: 
+        from backbones.asit.vision_transformer import VisionTransformer
+        ckpt_dir = args.backbone.ckpt_path
+        
+        ckpt = torch.load(ckpt_dir, map_location="cpu", weights_only=False)
+        state_dict = ckpt["student"]
+        
+        # Detect original training dimensions from checkpoint
+        pos_embed_shape = None
+        for key, value in state_dict.items():
+            if key.endswith("pos_embed"):
+                pos_embed_shape = value.shape
+                break
+        
+        if pos_embed_shape:
+            num_patches_orig = pos_embed_shape[1] - 1  # Subtract CLS token
+            # For 296 patches = 8 × 37, audio_size = [128, 592]
+            orig_h, orig_w = 8, num_patches_orig // 8
+            orig_audio_size = [orig_h * 16, orig_w * 16]  # [128, 592]
+        else:
+            orig_audio_size = [128, 592]  # Fallback
+        
+        print(f"Detected original audio_size: {orig_audio_size}")
+        
+        # Initialize model with ORIGINAL training dimensions (not target)
+        model = VisionTransformer(
+            audio_size=orig_audio_size,  # Use original dimensions!
+            patch_size=[16, 16],
+            in_chans=1,
+            embed_dim=768,
+            depth=12,
+            num_heads=12,
+            qkv_bias=True,
+            qk_scale=None,
+            drop_rate=0.,
+            attn_drop_rate=0.,
+            drop_path_rate=0.
+        )
+        
+        # Convert student keys to match model's expected keys
+        model_state_dict = {}
+        for key, value in state_dict.items():
+            if key.startswith("module.backbone."):
+                new_key = key.replace("module.backbone.", "")
+                
+                # Only handle patch embedding channel conversion
+                if new_key == "patch_embed.proj.weight" and value.shape[1] == 3:
+                    print(f"Converting patch_embed from {value.shape[1]} channels to 1 channel")
+                    value = torch.sum(value, dim=1).unsqueeze(1)
+                
+                # Load pos_embed as-is, let runtime interpolation handle it
+                model_state_dict[new_key] = value
+        
+        # Load without positional embedding interpolation
+        missing_keys, unexpected_keys = model.load_state_dict(model_state_dict, strict=False)
+        
+        print(f"Loaded ASiT student backbone with original audio_size={orig_audio_size}")
+        #print(f"Runtime interpolation will handle target size [1024, 128]")
+        print(f"Missing keys: {len(missing_keys)}")
+        print(f"Unexpected keys: {len(unexpected_keys)}")
+        
+        backbone = model.eval()
     else: 
         raise NotImplementedError(f"Backbone {args.backbone.name} not implemented")
     return backbone
@@ -282,6 +343,16 @@ def build_audio_data(args):
             transforms = BEATsTransforms(
                 target_length=args.backbone.target_length,
                 sample_rate=args.backbone.sample_rate,
+                norm_mean=args.backbone.norm_mean,
+                norm_std=args.backbone.norm_std
+            )
+        
+        elif "asit" in args.backbone.name:
+            transforms = ASiTTransforms(
+                target_length=args.backbone.target_length,
+                sample_rate=args.backbone.sample_rate,
+                norm_mean=args.backbone.norm_mean,
+                norm_std=args.backbone.norm_std
             )
         else: #eat, sslam, amae
             transforms = EATTransforms(

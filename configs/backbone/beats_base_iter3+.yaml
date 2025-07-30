@@ -1,4 +1,4 @@
-name: beats_base_iter3
+name: beats_base_iter3+
 size: base
 feature_dim: 768
 sample_rate: 16_000

@@ -191,8 +191,7 @@ class FeatureDataset(Dataset):
                     features, _ = model.extract_features(wav, padding_mask=padding_mask)
 
                     cls_token = features.mean(dim=1)
-                    # Get patch embedding info to reconstruct spatial layout
-                    patch_size = model.patch_embedding.kernel_size[0]  # Should be 16x16 typically
+                    patch_size = model.patch_embedding.kernel_size[0]  #16x16
                     
                     # BEATs internal mel-spec: 128 mel bins, with 10ms frame shift
                     # For 10s audio (160k samples at 16kHz) -> ~1000 time frames
@@ -211,8 +210,15 @@ class FeatureDataset(Dataset):
                     # Reshape features back to spatial layout
                     patch_tokens = features.reshape(B, time_patches, freq_patches, D)
                     patch_tokens = patch_tokens.permute(0, 3, 1, 2).contiguous()  # [B, D, time_patches, freq_patches]
-
-
+                
+                elif "asit" in self.name: 
+                    features = model.forward(images)
+                    cls_token = features[:,0]
+                    patch_tokens = features[:,1:]
+                    B, _, T, F = images.shape
+                    ps = model.patch_embed.proj.kernel_size[0]
+                    H_ps, W_ps = T // ps, F // ps #TODO CHECK!
+                    patch_tokens = patch_tokens.reshape(B, H_ps, W_ps, -1).permute(0, 3, 1, 2).contiguous() #batch, hidden_dim, 64, 8
 
                 cls_features.append(cls_token.detach().cpu().half())
                 patch_features.append(patch_tokens.detach().cpu().half())
@@ -445,5 +451,111 @@ class BEATsTransforms():
         return BEATsTransforms(
             self.target_length, 
             self.sample_rate, 
+            augment=False  # No augmentation for evaluation
+        )
+    
+
+class ASiTTransforms():
+    def __init__(self, target_length=1024, sample_rate=16000, norm_mean=-4.268, norm_std=4.569, augment=False):
+        """
+        Audio transforms for ASiT (Audio Spectrogram vIsion Transformer) models
+        Matches the original ASiT paper preprocessing
+        
+        Args:
+            target_length (int): Target number of frames for mel-spectrogram 
+            sample_rate (int): Target sample rate (16000 for ASiT)
+            norm_mean (float): Normalization mean for mel-spectrogram
+            norm_std (float): Normalization std for mel-spectrogram
+        """
+        self.target_length = target_length
+        self.sample_rate = sample_rate
+        self.norm_mean = norm_mean
+        self.norm_std = norm_std
+        self.augment = augment
+        self.num_mel_bins = 128
+    
+    def _wav2fbank(self, waveform, n_frames_):
+        """Convert waveform to fbank following ASiT paper exactly"""
+        # Normalize waveform
+        waveform = (waveform - waveform.mean())
+
+        # Convert to mel-spectrogram - NOTE: no unsqueeze here!
+        fbank = torchaudio.compliance.kaldi.fbank(
+            waveform, 
+            htk_compat=True, 
+            sample_frequency=self.sample_rate, 
+            use_energy=False,
+            window_type='hanning', 
+            num_mel_bins=self.num_mel_bins, 
+            dither=0.0, 
+            frame_shift=10
+        )
+        
+        # fbank shape is [T, F] = [time, frequency]
+        n_frames = fbank.shape[0]  # ASiT uses shape[0] for time dimension
+        p = n_frames_ - n_frames
+
+        # Cut and pad along time dimension (dimension 0)
+        if p > 0:
+            # Pad: (left, right, top, bottom) -> (0, 0, 0, p) pads bottom (time)
+            m = torch.nn.ZeroPad2d((0, 0, 0, p))
+            fbank = m(fbank)
+        elif p < 0:
+            # Crop
+            fbank = fbank[0:n_frames_, :]
+
+        return fbank  # Shape: [T, F]
+    
+    def __call__(self, audio_input):
+        if isinstance(audio_input, str):
+            # File path - load audio
+            wav, sr = sf.read(audio_input)
+            waveform = torch.tensor(wav).float().unsqueeze(0)  # Add batch dim
+        elif isinstance(audio_input, tuple):
+            # Pre-loaded audio data as (waveform, sample_rate)
+            waveform, sr = audio_input
+            if not isinstance(waveform, torch.Tensor):
+                waveform = torch.tensor(waveform).float()
+            if waveform.dim() == 1:
+                waveform = waveform.unsqueeze(0)
+        else:
+            # If already a tensor 
+            waveform = audio_input
+            if waveform.dim() == 1:
+                waveform = waveform.unsqueeze(0)
+            sr = self.sample_rate
+        
+        # Resample if needed
+        if sr != self.sample_rate:
+            waveform = torchaudio.functional.resample(waveform, sr, self.sample_rate)
+        
+        # Convert to fbank using ASiT's method
+        fbank = self._wav2fbank(waveform, self.target_length)
+        
+        # Normalize mel-spectrogram (ASiT style)
+        fbank = (fbank - self.norm_mean) / (self.norm_std * 2)
+        
+        # Add batch dimension to match expected input: [1, T, F]
+        fbank = fbank.unsqueeze(0)  # Shape: [1, T, F]
+        
+        return fbank
+    
+    @property
+    def train_transform(self):
+        return ASiTTransforms(
+            self.target_length, 
+            self.sample_rate, 
+            self.norm_mean,
+            self.norm_std,
+            augment=False  # Enable augmentation for training
+        )
+    
+    @property
+    def eval_transform(self):
+        return ASiTTransforms(
+            self.target_length, 
+            self.sample_rate, 
+            self.norm_mean,
+            self.norm_std,      
             augment=False  # No augmentation for evaluation
         )

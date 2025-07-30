@@ -2,8 +2,8 @@ defaults:
   - head: prototypical
   # - backbone: capi_large
   #- backbone: eat_base
-  - backbone: beats_base
-  - dataset: desed
+  - backbone: asit_base
+  - dataset: urban_sed
   #- backbone: dinov2_large
   #- backbone: imae_large
   - override hydra/job_logging: none
@@ -54,12 +54,12 @@ datamodule:
 #proto
 optimizer: 
   name: AdamW
-  lr: 0.004
-  prototype_lr: 0.004
+  lr: 0.01
+  prototype_lr: 0.01
   weight_decay: 5e-5
 
 # # #attentive
 # optimizer: 
 #   name: AdamW
-#   lr: 0.0001
+#   lr: 0.001
 #   weight_decay: 5e-4
