@@ -3,7 +3,7 @@ defaults:
   # - backbone: capi_large
   #- backbone: eat_base
   - backbone: beats_base_iter3+
-  - dataset: desed
+  - dataset: urban_sed
   #- backbone: dinov2_large
   #- backbone: imae_large
   - override hydra/job_logging: none
@@ -58,7 +58,7 @@ optimizer:
   prototype_lr: 0.003
   weight_decay: 5e-5
 
-# # #attentive
+# # # #attentive
 # optimizer: 
 #   name: AdamW
 #   lr: 0.0001

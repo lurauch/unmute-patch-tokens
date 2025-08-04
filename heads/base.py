@@ -89,15 +89,31 @@ class FeatureClassifier(L.LightningModule, ABC):
         return loss
 
     def on_validation_epoch_end(self):
-        predictions = torch.cat(self.val_predictions)
-        targets = torch.cat(self.val_targets)
-        try: #quick fix for multilabel #TODO FIX
-            score = self.val_metrics(predictions, targets)
-            metric_name = "val_acc"
-        except:
-            score = self.val_metrics(predictions, targets.long())
-            metric_name = "val_map"
-        self.log(metric_name, score, on_step=False, on_epoch=True, prog_bar=True)
+        predictions = torch.cat(self.val_predictions).to("cpu")
+        targets = torch.cat(self.val_targets).to("cpu")
+
+        if isinstance(self.val_metrics, dict):
+            # Handle multiple metrics
+            for metric_name, metric_fn in self.val_metrics.items():
+                try:
+                    score = metric_fn(predictions, targets)
+                except:
+                    # fallback for metrics that need long targets
+                    score = metric_fn(predictions, targets.long())
+                
+                #log only map with progress bar
+                prog_bar = (metric_name == "map")
+                self.log(f"val_{metric_name}", score, on_step=False, on_epoch=True, prog_bar=prog_bar)
+        
+        elif self.val_metrics is not None:
+            # handle single metric (backward compatibility)
+            try:
+                score = self.val_metrics(predictions, targets)
+                metric_name = "val_acc"
+            except:
+                score = self.val_metrics(predictions, targets.long())
+                metric_name = "val_map"
+            self.log(metric_name, score, on_step=False, on_epoch=True, prog_bar=True)
 
         self.val_predictions = []
         self.val_targets = []

@@ -8,7 +8,7 @@ import numpy as np
 import json
 from transformers import AutoModel
 from omegaconf import OmegaConf
-from torchmetrics import Accuracy, AveragePrecision
+from torchmetrics import Accuracy, AveragePrecision, F1Score, Precision, Recall
 
 from datasets import ClassLabel, Sequence, load_dataset, Audio, load_from_disk
 
@@ -387,7 +387,7 @@ def build_audio_data(args):
         if args.dataset.name == "as-20k":
             data = build_as20k_data(args, transforms)
         
-        elif args.dataset.name == "FSD50K":
+        elif args.dataset.name == "fsd50k":
             data = build_fsd50k_data(args, transforms)
         
         elif args.dataset.name in ["desed", "urban-sed", "spass"]: #TODO: make it proper loading with huggingface cache etc. redundant
@@ -467,7 +467,7 @@ def build_model(args, num_features, num_classes):
         raise NotImplementedError()
     
 
-    if args.head.name == "prototypical":
+    if args.head.name == "prototypical" or args.head.name == "prototypical_binarized":
          param_groups = [
             {'params': [p for n, p in head.named_parameters() if 'prototype_vectors' in n], 
              'lr': args.optimizer.prototype_lr},
@@ -493,11 +493,32 @@ def build_model(args, num_features, num_classes):
     train_metrics = None
 
     if args.dataset.name in image_multilabel_datasets or args.dataset.name in audio_multilabel_datasets:
-        val_metrics = AveragePrecision(
-            task="multilabel",
-            num_labels=num_classes,
-            average="macro",
-            )
+        val_metrics = {
+            "map": AveragePrecision(
+                task="multilabel",
+                num_labels=num_classes,
+                average="macro"
+            ),
+            "f1": F1Score(
+                task="multilabel",
+                num_labels=num_classes,
+                average="macro",
+                threshold=0.5,
+            ),
+            "precision": Precision(
+                task="multilabel",
+                num_labels=num_classes,
+                average="macro",
+                threshold=0.5,
+            ),
+            "recall": Recall(
+                task="multilabel",
+                num_labels=num_classes,
+                average="macro",
+                threshold=0.5,
+            ),
+        }
+
         loss = AsymmetricLossMultiLabel()
     else:
         val_metrics = Accuracy(task="multiclass", num_classes=num_classes)
