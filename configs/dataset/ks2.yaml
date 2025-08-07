@@ -1,0 +1,9 @@
+name: ks2
+path: /home/datasets
+cache_features: True
+num_workers: 0 
+feature_map: True
+load_ram: True
+columns: ["audio", "label"]
+hf_cache_path: /home/datasets/speech_commandsv2
+save_to_disk_path: null

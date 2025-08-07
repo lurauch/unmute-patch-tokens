@@ -26,17 +26,24 @@ from data.fsd50k import FSD50K
 from data.desed import DESED
 from data.urban_sed import URBANSED
 from data.spass import SPASS
+from data.esc50 import ESC50
+from data.ks1 import KS1
+from data.ks2 import KS2
+from data.tiny_imagenet import TinyImageNet
 
 from heads.linear import Linear
 from heads.mlp import MLP
+from heads.convprobe import ConvProbe
 from heads.attentive import Attentive
-from heads.prototypical import Prototypical, Prototypical_multi
+from heads.prototypical import Prototypical_multi
 from heads.efficient_probing import EfficientProbing
 from heads.base import FeatureClassifier
 from heads.utils import AsymmetricLossMultiLabel, AsymmetricPolyLossMultiLabel
 
-image_multiclass_datasets = ['cifar10','dopanim', 'dtd']
+image_multiclass_datasets = ['cifar10','dopanim', 'dtd', 'tiny_imagenet']
 image_multilabel_datasets = ['coco14', 'voc2007', "coco17", "ade20k"]
+
+audio_multiclass_datasets = ["esc50", "ks1", "ks2"]
 audio_multilabel_datasets = ["as-20k", "fsd50k", "desed", "urban-sed", "spass"]
 
 audio_models = ["eat", "sslam", "amae", "beats", "asit"]
@@ -272,7 +279,7 @@ def build_dataset(args):
 
         if args.dataset.name in image_multiclass_datasets or args.dataset.name in image_multilabel_datasets:
             data = build_image_data(args)
-        elif args.dataset.name in audio_multilabel_datasets:
+        elif args.dataset.name in audio_multilabel_datasets or args.dataset.name in audio_multiclass_datasets:
             data = build_audio_data(args)
         else:
             raise NotImplementedError(f"Dataset {args.dataset.name} not implemented")
@@ -333,6 +340,10 @@ def build_image_data(args):
         data = COCO17(args.dataset.path, transforms=transforms)
     elif args.dataset.name == 'ade20k':
         data = ADE20K(args.dataset.path, transforms=transforms)
+    elif args.dataset.name == 'tiny_imagenet':
+        dataset = load_dataset("zh-plus/tiny-imagenet", cache_dir=args.dataset.hf_cache_path)
+        dataset.set_format(columns=args.dataset.columns, output_all_columns=False)
+        data = TinyImageNet(dataset, transforms=transforms)
     else:
         raise NotImplementedError()
     return data
@@ -379,6 +390,12 @@ def build_audio_data(args):
             data = URBANSED(dataset, transforms=transforms)
         elif args.dataset.name == "spass":
             data = SPASS(dataset, transforms=transforms)
+        elif args.dataset.name == "esc50":
+            data = ESC50(dataset, transforms=transforms)
+        elif args.dataset.name == "ks1":
+            data = KS1(dataset, transforms=transforms)
+        elif args.dataset.name == "ks2":
+            data = KS2(dataset, transforms=transforms)
         else:
             raise NotImplementedError(f"Dataset {args.dataset.name} not implemented")
         
@@ -390,6 +407,30 @@ def build_audio_data(args):
         elif args.dataset.name == "fsd50k":
             data = build_fsd50k_data(args, transforms)
         
+        elif args.dataset.name == "esc50":
+            data = build_esc50_data(args, transforms)
+        
+        elif args.dataset.name == "ks1":
+            # dataset = load_dataset("google/speech_commands", "v0.01", cache_dir=args.dataset.hf_cache_path, trust_remote_code=True, num_proc=1) # for ds < 4
+            # dataset.set_format("torch", columns=args.dataset.columns, output_all_columns=False)
+            # dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, decode=True))
+            # data = KS1(dataset, transforms=transforms)
+            print("not working")
+
+        elif args.dataset.name == "ks2":
+            dataset = load_dataset("danjacobellis/speech_commands_v2", cache_dir=args.dataset.hf_cache_path, num_proc=3)
+            dataset = dataset.cast_column("opus", Audio(sampling_rate=16_000, decode=True))
+            dataset = dataset.rename_column("opus", "audio")
+            dataset.set_format(type="torch", columns=args.dataset.columns, output_all_columns=False)
+
+            subset_size = 20_000
+            if len(dataset["train"]) > subset_size:
+                import torch
+                indices = torch.randperm(len(dataset["train"]))[:subset_size]
+                dataset["train"] = dataset["train"].select(indices.tolist())
+                print(f"Using subset of KS2 training data: {len(dataset['train'])} samples")
+            data = KS2(dataset, transforms=transforms)
+
         elif args.dataset.name in ["desed", "urban-sed", "spass"]: #TODO: make it proper loading with huggingface cache etc. redundant
             dataset = load_from_disk(args.dataset.save_to_disk_path)
             dataset.set_format("torch", columns=args.dataset.columns, output_all_columns=False)
@@ -410,8 +451,14 @@ def build_audio_data(args):
 def build_model(args, num_features, num_classes):
     if args.head.name == "linear":
         head = Linear(num_features, num_classes)
+    elif args.head.name == "linear_concat":
+        head = Linear(num_features*64*8, num_classes) #TODO fix: hard coded
     elif args.head.name == "mlp":
         head = MLP(num_features, 512, num_classes) #TODO
+    elif args.head.name == "mlp_concat":
+        head = MLP(num_features*64*8, 512, num_classes) #TODO
+    elif args.head.name == "convprobe":
+        head = ConvProbe(num_features, num_classes)
     elif args.head.name == "attentive":
         head = Attentive(
             dim = num_features,
@@ -662,3 +709,29 @@ def build_fsd50k_data(args, transforms):
     dataset.set_format("torch", columns=args.dataset.columns, output_all_columns=False)
     dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, decode=True))
     return FSD50K(dataset, transforms=transforms)
+
+
+def build_esc50_data(args, transforms):
+    """Build ESC50 dataset from HuggingFace with proper train/test split."""
+    dataset = load_dataset("ashraq/esc50", cache_dir=args.dataset.hf_cache_path)
+    dataset.set_format("torch", columns=args.dataset.columns, output_all_columns=False)
+    dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, decode=True))
+    
+    # Split the dataset based on fold
+    train_dataset = dataset["train"].filter(lambda x: x["fold"] != 5)
+    test_dataset = dataset["train"].filter(lambda x: x["fold"] == 5)
+    
+    # Create a new dataset with train and test splits
+    split_dataset = {
+        "train": train_dataset,
+        "test": test_dataset
+    }
+    
+    # Save to disk if path is provided
+    if hasattr(args.dataset, 'save_to_disk_path') and args.dataset.save_to_disk_path is not None:
+        print(f"Saving ESC50 dataset to disk: {args.dataset.save_to_disk_path}")
+        from datasets import DatasetDict
+        dataset_dict = DatasetDict(split_dataset)
+        dataset_dict.save_to_disk(args.dataset.save_to_disk_path)
+    
+    return ESC50(split_dataset, transforms=transforms)

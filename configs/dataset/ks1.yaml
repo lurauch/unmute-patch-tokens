@@ -1,0 +1,9 @@
+name: ks1
+path: /home/datasets
+cache_features: True
+num_workers: 0 
+feature_map: True
+load_ram: True
+columns: ["audio", "label"]
+hf_cache_path: null
+save_to_disk_path: null

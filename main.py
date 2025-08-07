@@ -18,7 +18,8 @@ def main(args):
     print(len(train_ds))
 
     feature_dim = args.backbone.feature_dim
-    
+
+
     datamodule = DataModule( #TODO: rename
         train_dataset=train_ds,
         val_dataset=test_ds,
@@ -41,7 +42,8 @@ def main(args):
         logger = MLFlowLogger(
             experiment_name=args.experiment_name,
             tracking_uri=args.mlflow_uri,
-            run_name=f"{args.dataset.name}_{args.head.name}_{args.backbone.name}_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+            run_name=f"{args.dataset.name}_{args.head.name}_{args.backbone.name}_{datetime.now().strftime('%Y%m%d_%H%M%S')}",
+            save_dir=None
         )
     else:
         logger = None

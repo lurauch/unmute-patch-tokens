@@ -40,13 +40,17 @@ class FeatureClassifier(L.LightningModule, ABC):
         if isinstance(batch, dict):
             cls_features = batch['cls_features'] if 'cls_features' in batch else None
             patch_features = batch['patch_features'] if self.use_patch_features else None
+
+            if self.use_patch_features and patch_features is not None and self.head.__class__.__name__ == "Linear":
+                features = patch_features.view(patch_features.size(0), -1) # for linear concat
             
-            if self.use_patch_features and patch_features is not None:
+            elif self.use_patch_features and patch_features is not None:
                 features = patch_features
                 B, C, H, W = patch_features.shape
                 x_patch = patch_features.permute(0, 2, 3, 1).reshape(B, H*W, C)
                 z_f = x_patch - cls_features.unsqueeze(1)
                 features = z_f.permute(0, 2, 1).reshape(B, C, H, W)  
+
             else:
                 features = cls_features
         else:
@@ -57,9 +61,11 @@ class FeatureClassifier(L.LightningModule, ABC):
     def training_step(self, batch, batch_idx):
         features, labels = batch
         logits = self.forward(features)
-        if labels.shape[-1] > 1:
+        if labels.dim() > 1 and labels.shape[-1] > 1:
             labels = labels.float()
-        else:
+        else: #multiclass
+            if labels.dim() > 1: 
+                labels = labels.squeeze()
             labels = labels.long()
         loss = self.criterion(logits, labels)
         self.log('train_loss', loss, on_step=True, on_epoch=True, prog_bar=True)
@@ -74,9 +80,11 @@ class FeatureClassifier(L.LightningModule, ABC):
     def validation_step(self, batch, batch_idx):
         features, labels = batch
         logits = self.forward(features)
-        if labels.shape[-1] > 1:
+        if labels.dim() > 1 and labels.shape[-1] > 1:
             labels = labels.float()
-        else:
+        else: #multiclass
+            if labels.dim() > 1: 
+                labels = labels.squeeze()
             labels = labels.long()
 
         loss = self.criterion(logits, labels)

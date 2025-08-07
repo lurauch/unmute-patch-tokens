@@ -1,0 +1,6 @@
+name: voc2007
+path: /home/datasets
+cache_features: True
+num_workers: 0 
+feature_map: True
+load_ram: True

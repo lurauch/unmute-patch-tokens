@@ -1,8 +1,8 @@
 defaults: 
-  - head: prototypical_binarized
+  - head: linear_concat
   # - backbone: capi_large
   #- backbone: eat_base
-  - backbone: beats_base_iter3+
+  - backbone: eat_base
   - dataset: urban_sed
   #- backbone: dinov2_large
   #- backbone: imae_large
@@ -52,14 +52,14 @@ datamodule:
 # precache_path_test: /home/datasets/dbacfa663f0fc9059c3d3b5ab849e25a_eat_large_FSD50K.pth
 
 #proto
-optimizer: 
-  name: AdamW
-  lr: 0.003
-  prototype_lr: 0.003
-  weight_decay: 5e-5
-
-# # # #attentive
 # optimizer: 
 #   name: AdamW
-#   lr: 0.0001
-#   weight_decay: 5e-4
+#   lr: 0.003
+#   prototype_lr: 0.003
+#   weight_decay: 5e-5
+
+# # # #attentive
+optimizer: 
+  name: AdamW
+  lr: 0.0001
+  weight_decay: 5e-4

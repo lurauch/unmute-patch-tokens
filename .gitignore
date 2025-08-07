@@ -7,3 +7,4 @@ mlruns/
 *.csv
 test.py
 proto_w.py
+/lightning_logs/

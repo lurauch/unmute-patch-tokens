@@ -1,0 +1,9 @@
+name: tiny_imagenet
+path: /home/datasets
+cache_features: True
+num_workers: 0 
+feature_map: True
+load_ram: True
+columns: ["image", "label"]
+hf_cache_path: /home/datasets/tiny_imagenet
+save_to_disk_path: null

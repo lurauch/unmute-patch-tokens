@@ -1,7 +1,8 @@
 defaults: 
-  - head: attentive
+  - head: linear
   # - backbone: capi_large
   - backbone: dinov2_small
+  - dataset: tiny_imagenet
   #- backbone: dinov2_large
   #- backbone: imae_large
   - override hydra/job_logging: none
@@ -18,13 +19,6 @@ seed: 1
 experiment_name: probe_${dataset.name} 
 mlflow_uri: sqlite:///test.db
 
-dataset: 
-  name: voc2007
-  path: /home/datasets
-  cache_features: True
-  num_workers: 0 
-  feature_map: True
-  load_ram: True
 
 trainer:
   max_epochs: 50
