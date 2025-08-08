@@ -1,11 +1,9 @@
 defaults: 
-  - head: linear_concat
-  # - backbone: capi_large
-  #- backbone: eat_base
+  - head: prototypical_binarized
   - backbone: eat_base
   - dataset: urban_sed
-  #- backbone: dinov2_large
-  #- backbone: imae_large
+  - optimization: null
+  - experiment: null
   - override hydra/job_logging: none
   - override hydra/hydra_logging: none
   - _self_
@@ -36,6 +34,7 @@ trainer:
   logger: mlflow
   enable_checkpointing: False
   sanity_check: False
+  num_sanity_val_steps: 0
 
 datamodule: 
   train_batch_size: 128
@@ -52,14 +51,14 @@ datamodule:
 # precache_path_test: /home/datasets/dbacfa663f0fc9059c3d3b5ab849e25a_eat_large_FSD50K.pth
 
 #proto
-# optimizer: 
-#   name: AdamW
-#   lr: 0.003
-#   prototype_lr: 0.003
-#   weight_decay: 5e-5
-
-# # # #attentive
 optimizer: 
   name: AdamW
-  lr: 0.0001
-  weight_decay: 5e-4
+  lr: 0.04
+  prototype_lr: 0.04
+  weight_decay: 5e-5
+
+# # # #attentive
+# optimizer: 
+#   name: AdamW
+#   lr: 0.0001
+#   weight_decay: 5e-4

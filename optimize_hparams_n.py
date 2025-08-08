@@ -1,0 +1,310 @@
+import os
+import json
+import copy
+import numpy as np
+
+import optuna
+from optuna.integration.mlflow import MLflowCallback
+from optuna.samplers import QMCSampler, TPESampler
+from optuna.trial import TrialState
+from optuna.pruners import SuccessiveHalvingPruner
+from optuna import exceptions as optuna_exc
+
+import hydra
+import mlflow
+import lightning as L
+from lightning import seed_everything
+from lightning.pytorch.callbacks import RichProgressBar
+
+from util import HybridSampler
+
+
+# HPO objective (Stage A)
+# -----------------------------
+def objective(trial, base_cfg, experiment_name):
+    """Define the objective function for Optuna optimization."""
+    search_space = base_cfg.optimization.search_space
+
+    # params to optimize
+    lr = trial.suggest_float("optimizer.lr", *search_space.optimizer.lr, log=True)
+    weight_decay = trial.suggest_float("optimizer.weight_decay", *search_space.optimizer.weight_decay, log=True)
+
+    # IMPORTANT: isolate trial config to avoid cross-trial mutation
+    cfg = copy.deepcopy(base_cfg)
+
+    # Apply trial params
+    cfg.optimizer.lr = lr
+    cfg.optimizer.weight_decay = weight_decay
+
+    # prototype_lr is the same as lr
+    if hasattr(cfg.optimizer, "prototype_lr"):
+        cfg.optimizer.prototype_lr = cfg.optimizer.lr
+
+    try:
+        # Stage A uses pruning
+        _, val_metric = train_and_evaluate(
+            cfg, trial, experiment_name, enable_pruning=True, run_name=f"trial_{trial.number}"
+        )
+        return val_metric
+    except Exception as e:
+        print(f"Trial {trial.number} failed: {e}")
+        # Mark as pruned so study continues smoothly
+        raise optuna.TrialPruned()
+
+
+# -----------------------------
+# Train/Eval (pruned or full)
+# -----------------------------
+def train_and_evaluate(cfg, trial, experiment_name, *, enable_pruning=True, run_name=None):
+    """Train model and return validation metric."""
+    seed_everything(cfg.seed)
+
+    from builder import build_dataset, build_model, flatten_cfg
+    from data.datamodule import DataModule
+
+    train_ds, test_ds, num_classes = build_dataset(cfg)
+    feature_dim = cfg.backbone.feature_dim
+
+    datamodule = DataModule(
+        train_dataset=train_ds,
+        val_dataset=test_ds,
+        test_dataset=test_ds,
+        train_batch_size=cfg.datamodule.train_batch_size,
+        predict_batch_size=cfg.datamodule.predict_batch_size,
+    )
+
+    model = build_model(cfg, feature_dim, num_classes)
+
+    # Metric
+    if cfg.dataset.name in ["as-20k", "fsd50k", "desed", "urban-sed", "spass", "coco14", "voc2007", "coco17", "ade20k"]:
+        metric_name = "val_map"  # multilabel
+    else:
+        metric_name = "val_acc"  # multiclass
+
+    logger = None
+    if cfg.trainer.logger == "mlflow":
+        from lightning.pytorch.loggers import MLFlowLogger
+        logger = MLFlowLogger(
+            experiment_name=experiment_name,
+            tracking_uri=cfg.mlflow_uri,
+            run_name=run_name if run_name is not None else ("trial" if enable_pruning else "reeval"),
+            save_dir=None
+        )
+        hparams = flatten_cfg(cfg)
+        hparams.update({
+            "trial_number": getattr(trial, "number", -1),
+            "trainable_params": sum(p.numel() for p in model.parameters() if p.requires_grad),
+            "total_params": sum(p.numel() for p in model.parameters())
+        })
+        model.save_hyperparameters(hparams)
+
+    from lightning.pytorch.callbacks import EarlyStopping
+    callbacks = [RichProgressBar(), EarlyStopping(monitor=metric_name, mode="max", patience=10)]
+
+    if enable_pruning:
+        from optuna.integration import PyTorchLightningPruningCallback
+        callbacks.insert(0, PyTorchLightningPruningCallback(trial, monitor=metric_name))
+
+    trainer = L.Trainer(
+        max_epochs=cfg.trainer.max_epochs,
+        accelerator=cfg.trainer.accelerator,
+        devices=cfg.trainer.devices,
+        precision=cfg.trainer.precision,
+        logger=logger,
+        enable_checkpointing=cfg.trainer.enable_checkpointing,
+        callbacks=callbacks,
+        enable_progress_bar=True,
+        check_val_every_n_epoch=1,
+        num_sanity_val_steps=cfg.trainer.num_sanity_val_steps,
+    )
+
+    trainer.fit(
+        model,
+        train_dataloaders=datamodule.train_dataloader(),
+        val_dataloaders=datamodule.val_dataloader()
+    )
+
+    val_metric = trainer.callback_metrics.get(metric_name)
+    if val_metric is None:
+        print(f"Warning: {metric_name} not found in callback_metrics. Available metrics: {list(trainer.callback_metrics.keys())}")
+        val_metric = 0.0
+
+    return trainer, float(val_metric)
+
+
+# -----------------------------
+# MLflow experiment helper
+# -----------------------------
+def get_or_create_experiment(experiment_name, tracking_uri):
+    """Simple and reliable experiment creation."""
+    mlflow.set_tracking_uri(tracking_uri)
+    try:
+        experiment_id = mlflow.create_experiment(experiment_name)
+        experiment = mlflow.get_experiment(experiment_id)
+        print(f"Created new experiment: {experiment_name}")
+        return experiment
+    except Exception:
+        experiment = mlflow.get_experiment_by_name(experiment_name)
+        if experiment is not None:
+            print(f"Using existing experiment: {experiment_name}")
+            return experiment
+        else:
+            import time
+            fallback_name = f"{experiment_name}_{int(time.time())}"
+            experiment_id = mlflow.create_experiment(fallback_name)
+            return mlflow.get_experiment(experiment_id)
+
+
+# Stage-B utilities
+# -----------------------------
+def _save_topk_params(study, out_path, topk=5):
+    completed = [t for t in study.trials if t.state == TrialState.COMPLETE]
+    completed = sorted(completed, key=lambda t: t.value, reverse=True)
+    top = completed[:topk]
+    payload = [{
+        "rank": i + 1,
+        "value": float(t.value),
+        "params": t.params,
+        "trial_number": t.number,
+    } for i, t in enumerate(top)]
+    os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+    with open(out_path, "w") as f:
+        json.dump(payload, f, indent=2)
+    return top
+
+
+def _reeval_topk(top_trials, base_cfg, experiment_name, seeds=(0, 1, 2)):
+    results = []
+    for i, t in enumerate(top_trials, start=1):
+        params = t.params
+        scores = []
+        for s in seeds:
+            cfg = copy.deepcopy(base_cfg)
+            cfg.optimizer.lr = params["optimizer.lr"]
+            cfg.optimizer.weight_decay = params["optimizer.weight_decay"]
+            # ✅ max_epochs is fixed; do NOT read from params
+            if hasattr(cfg.optimizer, "prototype_lr"):
+                cfg.optimizer.prototype_lr = cfg.optimizer.lr
+
+            cfg.seed = int(s)
+
+            # Full run, NO pruning
+            _, score = train_and_evaluate(
+                cfg, t, experiment_name,
+                enable_pruning=False,
+                run_name=f"reeval_t{t.number}_seed{s}"
+            )
+            scores.append(float(score))
+
+        mean = float(np.mean(scores))
+        std = float(np.std(scores, ddof=1)) if len(scores) > 1 else 0.0
+        results.append({
+            "rank": i,
+            "base_trial": t.number,
+            "params": params,
+            "seeds": list(map(int, seeds)),
+            "scores": scores,
+            "mean": mean,
+            "std": std,
+            "mean_minus_half_std": float(mean - 0.5 * std),
+        })
+    return results
+
+
+# Main optimize() with Stage A + B
+# -----------------------------
+@hydra.main(version_base=None, config_path="configs", config_name="probe_audio")
+def optimize(cfg):
+    """Main optimization function."""
+
+    # Get or create experiment safely
+    experiment = get_or_create_experiment(cfg.experiment_name, cfg.mlflow_uri)
+    experiment_name = experiment.name
+    print(f"Using experiment: {experiment_name} (ID: {experiment.experiment_id})")
+
+    # Sampler
+    sampler = HybridSampler(
+        exploration_trials=10,
+        seed=cfg.seed
+    )
+
+    pruner = SuccessiveHalvingPruner(
+        min_resource=3,
+        reduction_factor=3,
+        min_early_stopping_rate=0
+    )
+
+    reset = getattr(cfg.optimization, "reset_study", False)
+    storage_url = f"sqlite:///{cfg.optimization.storage_path}"
+
+    if reset:
+        try:
+            optuna.delete_study(study_name=cfg.study_name, storage=storage_url)
+            print(f"Deleted existing study '{cfg.study_name}' from {storage_url}")
+        except optuna_exc.NoSuchStudyError:
+            print("No existing study to delete—starting fresh.")
+
+    study = optuna.create_study(
+        direction="maximize",
+        sampler=sampler,
+        study_name=cfg.optimization.study_name,
+        storage=f"sqlite:///{cfg.optimization.storage_path}",
+        load_if_exists=True,
+        pruner=pruner,
+    )
+
+    # ----- Stage A: HPO -----
+    study.optimize(
+        lambda trial: objective(trial, cfg, experiment_name),
+        n_trials=cfg.optimization.n_trials,
+        timeout=cfg.optimization.timeout,
+        show_progress_bar=True
+    )
+
+    # Print stats
+    try:
+        print("Study statistics:")
+        print(f"  Number of finished trials: {len(study.trials)}")
+        completed_trials = [t for t in study.trials if t.state == TrialState.COMPLETE]
+        if len(completed_trials) > 0:
+            print(f"  Best trial value: {study.best_value}")
+            print("  Best trial params:")
+            for key, value in study.best_params.items():
+                print(f"    {key}: {value}")
+        else:
+            print("  No trials completed successfully!")
+    except ValueError as e:
+        print(f"Could not access best trial: {e}")
+        print("This usually means no trials have completed successfully yet.")
+
+    # Persist Stage-A table
+    study.trials_dataframe().to_csv(f"optuna_results_{cfg.dataset.name}.csv")
+
+    # ----- Stage B: top-k multi-seed re-eval -----
+    topk = getattr(cfg.optimization, "reeval_topk", 5)
+    seeds = tuple(getattr(cfg.optimization, "reeval_seeds", [0, 1, 2]))
+
+    if topk > 0 and len([t for t in study.trials if t.state == TrialState.COMPLETE]) > 0:
+        combo_tag = f"{cfg.dataset.name}_{cfg.backbone.name}_{cfg.head.name}"
+        topk_path = f"topk_params_{combo_tag}.json"
+        top_trials = _save_topk_params(study, topk_path, topk=topk)
+        print(f"Saved top-{topk} params to {topk_path}")
+
+        reeval = _reeval_topk(top_trials, cfg, experiment_name, seeds=seeds)
+
+        reeval_path = f"reeval_top{topk}_{combo_tag}.json"
+        with open(reeval_path, "w") as f:
+            json.dump(reeval, f, indent=2)
+        print(f"Saved re-eval summary to {reeval_path}")
+
+        # Robust selection: mean - 0.5*std
+        reeval_sorted = sorted(reeval, key=lambda r: r["mean_minus_half_std"], reverse=True)
+        final_sel = reeval_sorted[0]
+        print("Final selection (robust):")
+        print(json.dumps(final_sel, indent=2))
+
+    return study
+
+
+if __name__ == "__main__":
+    optimize()

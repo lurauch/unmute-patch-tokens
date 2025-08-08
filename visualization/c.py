@@ -73,6 +73,10 @@ data = build_audio_data(cfg)
 
 model
 
+#%%
+
+data.train_dataset[189][0].shape
+
 
 #%%
 
@@ -107,44 +111,97 @@ _ = model(spec_b);  h.remove()
 A        = attn_buf["A"][0]             # heads × Tok × Tok
 cls_map  = A[:, 0, 1:].mean(0)          # (Tok-1,)
 
-# ---------- build both grids ------------------------------------
-T, F_   = spec.shape[1:]
-t_p, f_p = T // PATCH, F_ // PATCH
+# ---------- build patch grid using conv params + mask padded tokens ----------
+import torch
 
-heat_tf = cls_map.reshape(1,1,t_p,f_p)                    # time×freq
-heat_ft = cls_map.reshape(1,1,f_p,t_p)                    # freq×time
-heat_tf = F.interpolate(heat_tf, size=(T, F_), mode='bilinear', align_corners=False)[0,0]
-heat_ft = F.interpolate(heat_ft, size=(T, F_), mode='bilinear', align_corners=False)[0,0]
+def detect_n_frames_from_spec(spec, norm_mean=-4.268, norm_std=4.569, eps=1e-6):
+    # spec: [1, T, F] already normalized
+    pad_val = (-norm_mean) / (norm_std * 2)  # value that zero-padded frames become after normalization
+    row_is_pad = (spec.squeeze(0) - pad_val).abs().max(dim=-1).values < eps  # [T]
+    # count non-pad from start (padding was appended at the end)
+    return int((~row_is_pad).sum().item())
 
-# normalise
-for hmap in (heat_tf, heat_ft):
-    hmap -= hmap.min(); hmap /= (hmap.max() + 1e-6)
+T, F_ = spec.shape[1:]
+proj = model.model.local_encoder.proj
+k_t, k_f = proj.kernel_size
+s_t, s_f = proj.stride
+p_t, p_f = getattr(proj, "padding", (0, 0))
+d_t, d_f = getattr(proj, "dilation", (1, 1))
 
-# ---------- de-normalise spec for display -----------------------
+H_ps = (T + 2*p_t - d_t*(k_t - 1) - 1) // s_t + 1
+W_ps = (F_ + 2*p_f - d_f*(k_f - 1) - 1) // s_f + 1
+
+# CLS→patch attention you computed above
+cls_to_patches = cls_map  # [H_ps*W_ps]
+
+# Build a mask: a patch is valid iff its full window lies within non-padded frames
+n_frames = detect_n_frames_from_spec(spec, NORM_M, NORM_S)
+starts_t = torch.arange(0, T - k_t + 1, s_t, device=cls_to_patches.device)  # len H_ps
+valid_time = (starts_t + k_t) <= n_frames  # STRICT: window end must be <= n_frames
+patch_mask = valid_time[:, None].expand(H_ps, W_ps).reshape(-1)  # [H_ps*W_ps]
+
+# Sanity checks
+if cls_to_patches.numel() != H_ps * W_ps:
+    print(f"Token mismatch: got {cls_to_patches.numel()}, expected {H_ps*W_ps}")
+print(f"T={T}, F={F_}, k_t={k_t}, s_t={s_t}, n_frames={n_frames}, "
+      f"H_ps={H_ps}, W_ps={W_ps}, valid_patches={int(patch_mask.sum())}/{H_ps*W_ps}")
+
+# Mask and renormalize
+att = cls_to_patches.clone()
+att[~patch_mask] = 0
+s = att.sum()
+if s > 0:
+    att = att / s
+
+# Reshape and upsample
+heat = att.reshape(H_ps, W_ps)
+heat_up = F.interpolate(heat[None, None], size=(T, F_), mode='bilinear', align_corners=False)[0, 0]
+heat_up = (heat_up - heat_up.min()) / (heat_up.max() - heat_up.min() + 1e-6)
+
+# ---------- de-normalise spec for display ----------
 mel_denorm = spec.squeeze(0).cpu().numpy() * (NORM_S*2) + NORM_M
 mel_power  = np.power(10.0, mel_denorm / 10.0)
 mel_db     = librosa.power_to_db(mel_power, ref=np.max)
 
-# ---------- plot -------------------------------------------------
-fig, axs = plt.subplots(2, 2, figsize=(10, 6))
+# ---------- plot ----------
+cmap_heat = 'turbo'  # try: 'viridis', 'cividis', 'plasma', 'inferno'
 
-librosa.display.specshow(mel_db.T, cmap='magma', ax=axs[0,0],
-                         sr=1, hop_length=1); axs[0,0].axis('off')
-axs[0,0].set_title("Spectrogram")
+fig, axs = plt.subplots(2, 2, figsize=(12, 7))
 
-axs[0,1].imshow(heat_tf.T, cmap='jet', origin='lower', aspect='auto')
-axs[0,1].set_title("Heat map: time×freq"); axs[0,1].axis('off')
+librosa.display.specshow(mel_db.T, cmap='viridis', ax=axs[0,0], sr=1, hop_length=1)
+axs[0,0].axis('off'); axs[0,0].set_title("Spectrogram")
 
-librosa.display.specshow(mel_db.T, cmap='magma', ax=axs[1,0],
-                         sr=1, hop_length=1); axs[1,0].axis('off')
-axs[1,0].imshow(heat_tf.T, cmap='jet', alpha=0.75,
-                origin='lower', aspect='auto')
-axs[1,0].set_title("Overlay (t×f)")
+axs[0,1].imshow(heat_up.T, cmap=cmap_heat, vmin=0.0, vmax=1.0, origin='lower', aspect='auto')
+axs[0,1].set_title("Heat map (masked)"); axs[0,1].axis('off')
 
-axs[1,1].imshow(heat_ft.T, cmap='jet', origin='lower', aspect='auto')
+librosa.display.specshow(mel_db.T, cmap='viridis', ax=axs[1,0], sr=1, hop_length=1)
+axs[1,0].axis('off')
+
+# Soften heat intensities (gamma) and lower opacity
+heat_disp = np.power(heat_up, 0.6)  # 0.5–0.8 works well
+
+axs[1,0].imshow(
+    heat_disp.T, cmap=cmap_heat, vmin=0.0, vmax=1.0,
+    alpha=0.30, origin='lower', aspect='auto', zorder=2
+)
+
+# Optional: thin contours to highlight peaks without obscuring spectrogram
+axs[1,0].contour(
+    heat_disp.T, levels=[0.6, 0.75, 0.9],
+    colors='w', linewidths=0.6, alpha=0.7, origin='lower'
+)
+
+axs[1,0].set_title("Overlay (spectrogram emphasized)")
+
+axs[1,1].imshow(heat_up.T, cmap=cmap_heat, vmin=0.0, vmax=1.0, origin='lower', aspect='auto')
 axs[1,1].set_title("Heat map: freq×time"); axs[1,1].axis('off')
 
 plt.tight_layout(); plt.show()
+
+
+
+
+
 
 
 #%%

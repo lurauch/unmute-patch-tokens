@@ -1,0 +1,20 @@
+trainer:
+  max_epochs: 30
+  enable_checkpointing: false
+  logger: mlflow
+  num_sanity_val_steps: 0
+
+n_trials: 50
+timeout: null
+storage_path: optuna_experiments.db
+study_name: twoway_sobol_${dataset.name}_${backbone.name}_${head.name}_study
+experiment_name: ${dataset.name}_${backbone.name}_${head.name}
+
+search_space:
+  optimizer:
+    lr: [1e-4, 1e-2]
+    weight_decay: [1e-5, 1e-2]
+
+
+reeval_topk: 5
+reeval_seeds: [0,1,2]

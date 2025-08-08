@@ -33,8 +33,6 @@ class FeatureClassifier(L.LightningModule, ABC):
         self.val_metrics = val_metrics
         self.orthogonality_loss = orthogonality_loss
 
-        self.val_predictions = []
-        self.val_targets = []
     
     def forward(self, batch):
         if isinstance(batch, dict):
@@ -78,53 +76,82 @@ class FeatureClassifier(L.LightningModule, ABC):
         return loss
     
     def validation_step(self, batch, batch_idx):
-        features, labels = batch
+        # Handle both dict and tuple batch formats
+        if isinstance(batch, dict):
+            features = batch
+            labels = batch["label"] if "label" in batch else batch.get("labels")
+        else:
+            features, labels = batch
+        
         logits = self.forward(features)
+        
+        # Handle label formatting
         if labels.dim() > 1 and labels.shape[-1] > 1:
             labels = labels.float()
-        else: #multiclass
+        else: # multiclass
             if labels.dim() > 1: 
                 labels = labels.squeeze()
             labels = labels.long()
 
         loss = self.criterion(logits, labels)
 
-        self.val_predictions.append(logits)
-        self.val_targets.append(labels)
-        
+        # Update metrics directly (don't accumulate raw predictions)
+        if isinstance(self.val_metrics, dict):
+            # Handle multiple metrics
+            for metric_name, metric_fn in self.val_metrics.items():
+                # Ensure metric is on the same device as inputs
+                metric_fn = metric_fn.to(logits.device)
+                try:
+                    metric_fn.update(logits, labels)
+                except:
+                    # fallback for metrics that need different label types
+                    try:
+                        metric_fn.update(logits, labels.float())
+                    except:
+                        metric_fn.update(logits, labels.long())
+        elif self.val_metrics is not None:
+            # handle single metric (backward compatibility)
+            # Ensure metric is on the same device as inputs
+            self.val_metrics = self.val_metrics.to(logits.device)
+            try:
+                self.val_metrics.update(logits, labels)
+            except:
+                try:
+                    self.val_metrics.update(logits, labels.float())
+                except:
+                    self.val_metrics.update(logits, labels.long())
+
         self.log('val_loss', loss, on_step=False, on_epoch=True, prog_bar=True)
         
         return loss
 
     def on_validation_epoch_end(self):
-        predictions = torch.cat(self.val_predictions).to("cpu")
-        targets = torch.cat(self.val_targets).to("cpu")
-
         if isinstance(self.val_metrics, dict):
             # Handle multiple metrics
             for metric_name, metric_fn in self.val_metrics.items():
-                try:
-                    score = metric_fn(predictions, targets)
-                except:
-                    # fallback for metrics that need long targets
-                    score = metric_fn(predictions, targets.long())
+                metric_value = metric_fn.compute()
                 
-                #log only map with progress bar
+                # log only map with progress bar
                 prog_bar = (metric_name == "map")
-                self.log(f"val_{metric_name}", score, on_step=False, on_epoch=True, prog_bar=prog_bar)
+                self.log(f"val_{metric_name}", metric_value, on_step=False, on_epoch=True, prog_bar=prog_bar)
+                
+                # Reset metric for next epoch
+                metric_fn.reset()
         
         elif self.val_metrics is not None:
             # handle single metric (backward compatibility)
-            try:
-                score = self.val_metrics(predictions, targets)
-                metric_name = "val_acc"
-            except:
-                score = self.val_metrics(predictions, targets.long())
-                metric_name = "val_map"
-            self.log(metric_name, score, on_step=False, on_epoch=True, prog_bar=True)
-
-        self.val_predictions = []
-        self.val_targets = []
+            metric_value = self.val_metrics.compute()
+            
+            # Determine metric name based on type or default
+            if hasattr(self.val_metrics, '__class__'):
+                metric_name = f"val_{self.val_metrics.__class__.__name__.lower()}"
+            else:
+                metric_name = "val_metric"
+                
+            self.log(metric_name, metric_value, on_step=False, on_epoch=True, prog_bar=True)
+            
+            # Reset metric for next epoch
+            self.val_metrics.reset()
 
     def test_step(self, batch, batch_idx):
         features, labels = batch
