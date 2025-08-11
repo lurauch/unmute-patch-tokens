@@ -25,7 +25,7 @@ def main(cfg):
     seed_everything(cfg.seed)
 
     # Decide output dir
-    out_dir = os.path.join(cfg.data_path, "precache", cfg.dataset.name, cfg.backbone.name)
+    out_dir = os.path.join(cfg.paths.data_path, "precache", cfg.dataset.name, cfg.backbone.name)
     os.makedirs(out_dir, exist_ok=True)
 
     # Build backbone
@@ -68,7 +68,13 @@ def main(cfg):
         return out_path
 
     train_path = extract_and_save("train", data.train_dataset)
-    val_path = extract_and_save("valid", data.valid_dataset)
+    
+    try:
+        val_path = extract_and_save("valid", data.valid_dataset)
+    except:
+        print("No valid dataset found")
+        val_path = None
+
     test_path = extract_and_save("test", data.test_dataset)
 
     print(f"precache_path_train: {train_path}")

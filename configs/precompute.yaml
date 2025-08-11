@@ -1,14 +1,10 @@
 defaults:
   - backbone: eat_base         
   - dataset: audio/urban_sed         
-  - paths: workstation
+  - paths: cluster
   - override hydra/job_logging: none
   - override hydra/hydra_logging: none
   - _self_
-
-
-data_path: ${paths.data_path}
-
 
 hydra:
   run:

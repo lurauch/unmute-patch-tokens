@@ -75,7 +75,7 @@ def build_backbone(args):
         backbone = torch.hub.load('facebookresearch/capi:main', 'capi_vitl14_lvd')
     
     elif args.backbone.name == "eat_base" or args.backbone.name == "eat_large": 
-        cache_dir = os.path.join(args.dataset.path, "huggingface_cache")
+        cache_dir = os.path.join(args.paths.model_path)
 
         if args.backbone.size == "base":
             model = AutoModel.from_pretrained(
@@ -93,7 +93,7 @@ def build_backbone(args):
         backbone = model.eval()
     
     elif "sslam" in args.backbone.name: 
-        cache_dir = os.path.join(args.dataset.path, "huggingface_cache")
+        cache_dir = os.path.join(args.paths.model_path)
 
         model = AutoModel.from_pretrained(
                 "worstchan/EAT-base_epoch30_pretrain",
@@ -161,7 +161,7 @@ def build_backbone(args):
         backbone = sslam_model.eval()
     
     elif "amae" in args.backbone.name:
-        cache_dir = os.path.join(args.dataset.path, "huggingface_cache")
+        cache_dir = os.path.join(args.paths.model_path)
 
         if args.backbone.size == "base":
             model = timm.create_model(
@@ -448,7 +448,7 @@ def build_audio_data(args):
             if args.dataset.save_to_disk_path is not None:
                 dataset = load_from_disk(args.dataset.save_to_disk_path)
             else:
-                dataset = load_dataset(args.dataset.hf_name, cache_dir=args.dataset.hf_cache_path)
+                dataset = load_dataset(args.dataset.hf_name, cache_dir=args.dataset.hf_cache_path, num_proc=5)
 
             dataset.set_format("torch", columns=args.dataset.columns, output_all_columns=False)
             dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, decode=True))

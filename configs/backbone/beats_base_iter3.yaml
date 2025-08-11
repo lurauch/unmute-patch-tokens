@@ -5,4 +5,4 @@ sample_rate: 16_000
 target_length: 160_000 #10seconds waveform
 norm_mean: 15.41663
 norm_std: 6.55582
-ckpt_path: /home/datasets/audiomodels/BEATs_iter3.pt
+ckpt_path: ${paths.model_path}/BEATs_iter3.pt

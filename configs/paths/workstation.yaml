@@ -1,2 +1,3 @@
 data_path: /home/datasets
+model_path: /home/datasets/models
 hf_cache_path: /home/datasets/hf_cache

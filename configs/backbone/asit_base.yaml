@@ -5,4 +5,4 @@ sample_rate: 16_000
 target_length: 1_024
 norm_mean: -4.268
 norm_std: 4.569
-ckpt_path: /home/datasets/audiomodels/ASiT_INet_AS2M_16Khz.pth
+ckpt_path: ${paths.model_path}/ASiT_INet_AS2M_16Khz.pth

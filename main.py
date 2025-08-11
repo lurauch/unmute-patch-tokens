@@ -15,10 +15,7 @@ def main(args):
     print(OmegaConf.to_yaml(args))
 
     train_ds, test_ds, num_classes = build_dataset(args)
-    
-
     feature_dim = args.backbone.feature_dim
-
 
     datamodule = DataModule( #TODO: rename
         train_dataset=train_ds,
