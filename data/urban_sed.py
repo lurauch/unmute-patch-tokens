@@ -77,8 +77,8 @@ class _URBANSEDDataset(Dataset):
         return len(self.dataset)
     
     def __getitem__(self, idx):
-        #input = self.dataset[idx]["audio"].get_all_samples().data #hf 4.0.0
-        input = extract_waveform(self.dataset[idx]["audio"])
+        input = self.dataset[idx]["audio"].get_all_samples().data #hf 4.0.0
+        #input = extract_waveform(self.dataset[idx]["audio"])
         y = self.dataset[idx]["labels"]
 
         if self.transform is not None: 
