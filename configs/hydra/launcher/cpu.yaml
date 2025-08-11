@@ -1,18 +1,16 @@
 # CPU-only to match --gres=gpu:0
-_target_: hydra_plugins.hydra_submitit_launcher.submitit_launcher.SubmititLauncher
+_target_: hydra_plugins.hydra_submitit_launcher.submitit_launcher.SlurmLauncher
 submitit_folder: ${hydra.sweep.dir}/.submitit/%j
-
-# Resources (aligns with your SBATCH)
-timeout_min: 8940          # 6-05:00:00 -> 6*24*60 + 5*60
+timeout_min: 8940
 nodes: 1
 tasks_per_node: 1
 cpus_per_task: 16
 gpus_per_node: null
 mem_gb: 300
-
 partition: main
-qos: null                   # set if required by your cluster
+qos: null
 name: precompute_features
+stderr_to_stdout: true
 max_num_timeout: 0
 additional_parameters:
   gres: "gpu:0"
