@@ -31,7 +31,7 @@ class KS1(BaseData):
         pass
 
     @property
-    def full_train_dataset(self):
+    def train_dataset(self):
         return _KS1Dataset(
             dataset=self.dataset,
             split="train",
@@ -39,7 +39,7 @@ class KS1(BaseData):
         )
 
     @property
-    def full_train_dataset_eval_transforms(self):
+    def train_dataset_eval_transforms(self):
         return _KS1Dataset(
             dataset=self.dataset,
             split="train",

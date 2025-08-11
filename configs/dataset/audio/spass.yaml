@@ -1,0 +1,19 @@
+name: spass
+path: ${paths.data_path}
+cache_features: True
+num_workers: 0 
+feature_map: True
+load_ram: True
+columns: ["audio", "labels"]
+hf_name: lrauch/spass
+hf_cache_path: ${paths.hf_cache_path}/spass
+save_to_disk_path: null
+precache_path: ${paths.data_path}/precache/${.name}/${backbone.name}
+
+
+#save_to_disk_path: /home/datasets/SPASS/spass_multilabel_hf_withtest
+
+
+
+
+

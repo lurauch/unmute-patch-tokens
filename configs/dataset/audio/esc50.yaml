@@ -1,0 +1,11 @@
+name: esc50
+path: ${paths.data_path}
+cache_features: True
+num_workers: 0 
+feature_map: True
+load_ram: True
+columns: ["audio", "target"]
+hf_name: ashraq/esc50
+hf_cache_path: ${paths.hf_cache_path}/esc50
+save_to_disk_path: null
+precache_path: ${paths.data_path}/precache/${.name}/${backbone.name}

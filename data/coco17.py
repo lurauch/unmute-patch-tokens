@@ -87,11 +87,11 @@
 #             print(f"Loaded {len(COCO._dataset_cache['val'])} samples from COCO val split")
 
 #     @property
-#     def full_train_dataset(self):
+#     def train_dataset(self):
 #         return _COCO(self.dataset_path, split="train", transform=self.train_transform)
 
 #     @property
-#     def full_train_dataset_eval_transforms(self):
+#     def train_dataset_eval_transforms(self):
 #         return _COCO(self.dataset_path, split="train", transform=self.eval_transform)
 
    
@@ -248,11 +248,11 @@ class COCO17(BaseData):
             print(f"Loaded {len(COCO17._dataset_cache['val'])} samples from COCO val split")
 
     @property
-    def full_train_dataset(self):
+    def train_dataset(self):
         return _COCO17(self.dataset_path, split="train", transform=self.train_transform)
 
     @property
-    def full_train_dataset_eval_transforms(self):
+    def train_dataset_eval_transforms(self):
         return _COCO17(self.dataset_path, split="train", transform=self.eval_transform)
    
     @property

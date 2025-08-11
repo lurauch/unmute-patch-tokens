@@ -235,8 +235,6 @@ class FeatureDataset(Dataset):
                 cls_features.append(cls_features.to('cpu'))
                 patch_features.append(torch.empty(cls_features.size(0), 0, cls_features.size(-1)))  # empty patch features
 
-
-                
             labels.append(batch[1].detach().cpu())
             del batch, cls_token, patch_tokens
             

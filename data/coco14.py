@@ -141,25 +141,25 @@ class COCO14(BaseData):
         self.train_transform = self.transforms.train_transform if self.transforms else None
         self.eval_transform = self.transforms.eval_transform if self.transforms else None
 
-        self._full_train_dataset = _COCO14(
+        self._train_dataset = _COCO14(
             path=dataset_path,
             split="train",
             transform=self.train_transform,
         )
         if subset_size:                           
-            self._full_train_dataset = torch.utils.data.Subset(
-                self._full_train_dataset,
-                list(range(min(subset_size, len(self._full_train_dataset)))))
+            self._train_dataset = torch.utils.data.Subset(
+                self._train_dataset,
+                list(range(min(subset_size, len(self._train_dataset)))))
 
-        self._full_train_dataset_eval_transforms = _COCO14(
+        self._train_dataset_eval_transforms = _COCO14(
             path=dataset_path,
             split="train",
             transform=self.eval_transform,
         )
         if subset_size:  
-            self._full_train_dataset_eval_transforms = torch.utils.data.Subset(
-                self._full_train_dataset_eval_transforms,
-                list(range(min(subset_size, len(self._full_train_dataset_eval_transforms)))))
+            self._train_dataset_eval_transforms = torch.utils.data.Subset(
+                self._train_dataset_eval_transforms,
+                list(range(min(subset_size, len(self._train_dataset_eval_transforms)))))
 
         self._test_dataset = _COCO14(
             path=dataset_path,
@@ -178,12 +178,12 @@ class COCO14(BaseData):
         pass
 
     @property
-    def full_train_dataset(self):
-        return self._full_train_dataset
+    def train_dataset(self):
+        return self._train_dataset
 
     @property
-    def full_train_dataset_eval_transforms(self):
-        return self._full_train_dataset_eval_transforms
+    def train_dataset_eval_transforms(self):
+        return self._train_dataset_eval_transforms
 
     @property
     def test_dataset(self):

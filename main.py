@@ -15,7 +15,7 @@ def main(args):
     print(OmegaConf.to_yaml(args))
 
     train_ds, test_ds, num_classes = build_dataset(args)
-    print(len(train_ds))
+    
 
     feature_dim = args.backbone.feature_dim
 
@@ -36,7 +36,7 @@ def main(args):
     model.save_hyperparameters(hparams)
 
     if sys.gettrace():
-        print("Debudding, no logging")
+        print("Debugging, no logging")
         logger = None
     elif args.trainer.logger == "mlflow":
         logger = MLFlowLogger(

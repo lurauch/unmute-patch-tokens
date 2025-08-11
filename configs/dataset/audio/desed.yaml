@@ -1,0 +1,15 @@
+name: desed
+path: ${paths.data_path}
+cache_features: True
+num_workers: 0 
+feature_map: True
+load_ram: True
+columns: ["audio", "labels"]
+hf_name: lrauch/desed
+hf_cache_path: ${paths.hf_cache_path}/desed
+save_to_disk_path: null
+precache_path: ${paths.data_path}/precache/${.name}/${backbone.name}
+
+
+
+#save_to_disk_path: /home/datasets/IDMT-FL/desed_multilabel_hf

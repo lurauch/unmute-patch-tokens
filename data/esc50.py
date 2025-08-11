@@ -31,7 +31,7 @@ class ESC50(BaseData):
         pass
 
     @property
-    def full_train_dataset(self):
+    def train_dataset(self):
         return _ESC50Dataset(
             dataset=self.dataset,
             split="train",
@@ -39,7 +39,7 @@ class ESC50(BaseData):
         )
 
     @property
-    def full_train_dataset_eval_transforms(self):
+    def train_dataset_eval_transforms(self):
         return _ESC50Dataset(
             dataset=self.dataset,
             split="train",

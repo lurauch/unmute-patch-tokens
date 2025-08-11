@@ -1,0 +1,27 @@
+defaults:
+  - backbone: eat_base         
+  - dataset: audio/urban_sed         
+  - paths: workstation
+  - override hydra/job_logging: none
+  - override hydra/hydra_logging: none
+  - _self_
+
+
+data_path: ${paths.data_path}
+
+
+hydra:
+  run:
+    dir: .
+  output_subdir: null
+  verbose: false
+
+seed: 1
+
+dataset:
+  cache_features: false
+  feature_map: true
+  load_ram: true
+  # path: /home/datasets              # if not already set in your dataset group
+  # hf_cache_path: /home/datasets/hf  # if not already set in your dataset group
+  # save_to_disk_path: null           # set to a folder to save HF dataset to disk (if supported)

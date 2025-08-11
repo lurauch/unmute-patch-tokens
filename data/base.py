@@ -27,13 +27,20 @@ class BaseData(ABC):
         # Download and get dataset
         self._download_datasets()
 
-        # Train Validation split on training dataset
-        # TODO allow val_dataset without a split
-        train_indices, val_indices = self._get_train_val_indices(len(self.full_train_dataset))
+        explicit_val = None
+        for attr in ("val_dataset", "valid_dataset", "validation_dataset", "dev_dataset"):
+            if hasattr(self, attr):
+                explicit_val = getattr(self, attr)
+                if explicit_val is not None:
+                    break
+        
+        if explicit_val is not None:
+            self.val_dataset = explicit_val
 
-        # Define datasets
-        self.train_dataset = Subset(self.full_train_dataset, indices=train_indices.tolist())
-        self.val_dataset = Subset(self.full_train_dataset_eval_transforms, indices=val_indices.tolist())
+        else:
+            train_indices, val_indices = self._get_train_val_indices(len(self.train_dataset))
+            self.train_dataset = Subset(self.train_dataset, indices=train_indices.tolist())
+            self.val_dataset = Subset(self.train_dataset_eval_transforms, indices=val_indices.tolist())
 
     def _get_train_val_indices(self, num_samples):
         if 0 <= self.val_split < 1:
@@ -58,12 +65,12 @@ class BaseData(ABC):
 
     @property
     @abstractmethod
-    def full_train_dataset(self):
+    def train_dataset(self):
         pass
 
     @property
     @abstractmethod
-    def full_train_dataset_eval_transforms(self):
+    def train_dataset_eval_transforms(self):
         pass
 
     @property

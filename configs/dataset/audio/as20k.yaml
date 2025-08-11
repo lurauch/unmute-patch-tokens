@@ -1,0 +1,20 @@
+name: as-20k
+path: ${paths.data_path}
+cache_features: True
+num_workers: 0 
+feature_map: True
+load_ram: True
+columns: ["audio", "human_labels"]
+hf_name: agkphysics/AudioSet
+hf_cache_path: ${paths.hf_cache_path}/as20k
+save_to_disk_path: null
+ontology_path: ${paths.data_path}/as20k/audioset_ontology_custom527.json
+precache_path: ${paths.data_path}/precache/${.name}/${backbone.name}
+
+
+
+
+
+# hf_cache_path: /home/lrauch/projects/birdMAE/data/audioset_balanced
+# save_to_disk_path: null
+# ontology_path: /home/lrauch/projects/birdMAE/data/audioset_ontology_custom527.json

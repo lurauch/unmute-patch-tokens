@@ -50,11 +50,11 @@ class CIFAR10(BaseData):
         torchvision.datasets.CIFAR10(self.dataset_path, train=False, download=True)
 
     @property
-    def full_train_dataset(self):
+    def train_dataset(self):
         return torchvision.datasets.CIFAR10(self.dataset_path, train=True, transform=self.train_transform)
 
     @property
-    def full_train_dataset_eval_transforms(self):
+    def train_dataset_eval_transforms(self):
         return torchvision.datasets.CIFAR10(self.dataset_path, train=True, transform=self.eval_transform)
 
     @property

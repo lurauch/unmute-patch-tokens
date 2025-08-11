@@ -1,9 +1,10 @@
 defaults: 
   - head: attentive
   - backbone: eat_base
-  - dataset: urban_sed
+  - dataset: audio/urban_sed
   - optimization: null
   - experiment: null
+  - paths: workstation
   - override hydra/job_logging: none
   - override hydra/hydra_logging: none
   - _self_

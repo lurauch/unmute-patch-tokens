@@ -1,10 +1,13 @@
 name: fsd50k
-path: /home/datasets
+path: ${paths.data_path}
 cache_features: True
 num_workers: 0 
 feature_map: True
 load_ram: True
 columns: ["audio", "labels"]
+hf_name: Chand0320/fsd50k_hf
 hf_cache_path: /mnt/lrauch/datasets/FSD50k
 save_to_disk_path: null
 ontology_path: /home/datasets/huggingface_cache/fsd50k_ontology.json
+precache_path: ${paths.data_path}/precache/${.name}/${backbone.name}
+

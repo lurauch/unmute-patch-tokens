@@ -249,25 +249,38 @@ def build_dataset(args):
 
     # check if we are using precache features
     using_precache = bool(
-        args.dataset.cache_features and 
-        hasattr(args, 'precache_path_train') and args.precache_path_train and
-        hasattr(args, 'precache_path_test') and args.precache_path_test
-    )
+        args.dataset.cache_features and args.dataset.precache_path)
 
     if using_precache:
         # skip backbone/dataset loading 
         print("Using precached features, skipping backbone and datasetloading")
 
-        validate_precache_path(args.precache_path_train, args.backbone.name, args.dataset.name, "train")
-        validate_precache_path(args.precache_path_test, args.backbone.name, args.dataset.name, "test")
+        validate_precache_path(args.dataset.precache_path, args.backbone.name, args.dataset.name)
+
+        precache_dir = args.dataset.precache_path
+        available_splits = {}
+        
+        for split in ["train", "valid", "test"]:
+            split_path = os.path.join(precache_dir, f"{split}.pth")
+            if os.path.exists(split_path):
+                available_splits[split] = split_path
+                print(f"Found {split} split at: {split_path}")
+        
+        if "train" not in available_splits:
+            print(f"Required train.pth not found in {precache_dir}")
+        if "valid" not in available_splits:
+            print(f"Required valid.pth not found in {precache_dir}")
+        if "test" not in available_splits:
+            print(f"Required test.pth not found in {precache_dir}")
 
         train_ds = FeatureDataset.from_precache(
-            precache_path=args.precache_path_train,
+            precache_path=available_splits["train"],
             load_ram=args.dataset.load_ram,
         )
+
         test_ds = FeatureDataset.from_precache(
-            precache_path=args.precache_path_test,
-            load_ram=args.dataset.load_ram, #TODO: check this
+            precache_path=available_splits["test"],
+            load_ram=args.dataset.load_ram,
         )
         
         num_classes = len(train_ds.labels[0]) if len(train_ds.labels[0].shape) > 0 else max(train_ds.labels) + 1
@@ -431,8 +444,12 @@ def build_audio_data(args):
                 print(f"Using subset of KS2 training data: {len(dataset['train'])} samples")
             data = KS2(dataset, transforms=transforms)
 
-        elif args.dataset.name in ["desed", "urban-sed", "spass"]: #TODO: make it proper loading with huggingface cache etc. redundant
-            dataset = load_from_disk(args.dataset.save_to_disk_path)
+        elif args.dataset.name in ["desed", "urban-sed", "spass"]: 
+            if args.dataset.save_to_disk_path is not None:
+                dataset = load_from_disk(args.dataset.save_to_disk_path)
+            else:
+                dataset = load_dataset(args.dataset.hf_name, cache_dir=args.dataset.hf_cache_path)
+
             dataset.set_format("torch", columns=args.dataset.columns, output_all_columns=False)
             dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, decode=True))
 
