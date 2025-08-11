@@ -1,21 +1,21 @@
 defaults:
-  - backbone: eat_base         
-  - dataset: audio/urban_sed         
+  - backbone: eat_base
+  - dataset: audio/urban_sed
   - paths: cluster
   - _self_
 
-  hydra:
-    job_logging:
-      root:
-        handlers: [console, file]
-      handlers:
-        file:
-          class: logging.FileHandler
-          formatter: simple
-          filename: ${hydra.runtime.output_dir}/job.log
-      formatters:
-        simple:
-          format: '%(asctime)s | %(levelname)s | %(message)s'
+hydra:
+  job_logging:
+    root:
+      handlers: [console, file]
+    handlers:
+      file:
+        class: logging.FileHandler
+        formatter: simple
+        filename: ${hydra.runtime.output_dir}/job.log
+    formatters:
+      simple:
+        format: '%(asctime)s | %(levelname)s | %(message)s'
 
 seed: 1
 
