@@ -1,13 +1,13 @@
 #!/usr/bin/env zsh
 set -euo pipefail
 
-source ~/.zshrc
 conda activate probing
 
 cd "$(dirname "$0")/.."
 
 # Lists to sweep (comma-separated)
-BACKBONES="eat_base,eat_large,sslam,amae,beats,asit"
+#BACKBONES="eat_base,eat_large,sslam,amae,beats,asit"
+BACKBONES="eat_base,sslam"
 #DATASETS="as-20k,fsd50k,desed,urban-sed,spass,esc50"
 DATASETS="urban-sed"
 
