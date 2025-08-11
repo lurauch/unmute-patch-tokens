@@ -14,7 +14,7 @@ cd /mnt/home/lrauch/projects/prototypical
 
 # Sweep lists
 BACKBONES="eat_base,sslam_base"
-DATASETS="audio/urban-sed"
+DATASETS="audio/urban_sed"
 
 LOG_ROOT="/mnt/work/lrauch/protopaper/logs/precompute"
 
