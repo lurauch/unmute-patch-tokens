@@ -450,8 +450,8 @@ def build_audio_data(args):
             else:
                 dataset = load_dataset(args.dataset.hf_name, cache_dir=args.dataset.hf_cache_path, num_proc=5)
 
-            dataset.set_format("torch", columns=args.dataset.columns, output_all_columns=False)
-            dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, decode=True))
+            dataset.set_format("python", columns=args.dataset.columns, output_all_columns=False)
+            dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, decode=False))
 
             if args.dataset.name == "desed":
                 data = DESED(dataset, transforms=transforms)
