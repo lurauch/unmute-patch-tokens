@@ -557,3 +557,56 @@ class ASiTTransforms():
             self.norm_std,      
             augment=False  # No augmentation for evaluation
         )
+    
+
+def extract_waveform(audio_obj):
+    """
+    Return 1D float32 torch.Tensor waveform from different HF Datasets audio representations:
+    - TorchCodec object: has get_all_samples()
+    - Dict with 'array' (and possibly 'sampling_rate')
+    - Direct numpy array / torch tensor
+    - File path string
+    - Tuple (waveform, sampling_rate)
+    """
+    import torch
+    import numpy as np
+    import soundfile as sf
+
+    # TorchCodec-style decoded object
+    if hasattr(audio_obj, "get_all_samples"):
+        try:
+            data = audio_obj.get_all_samples().data
+        except Exception:
+            data = audio_obj.get_all_samples()
+        arr = data
+
+    elif isinstance(audio_obj, dict):
+        if "array" in audio_obj:
+            arr = audio_obj["array"]
+        elif "path" in audio_obj:
+            wav, _ = sf.read(audio_obj["path"])
+            arr = wav
+        else:
+            arr = next((v for v in audio_obj.values() if isinstance(v, (np.ndarray, list))), audio_obj)
+
+    elif isinstance(audio_obj, (tuple, list)) and len(audio_obj) == 2:
+        # (waveform, sample_rate)
+        arr = audio_obj[0]
+
+    elif isinstance(audio_obj, str):
+        wav, _ = sf.read(audio_obj)
+        arr = wav
+
+    else:
+        arr = audio_obj
+
+    if isinstance(arr, np.ndarray):
+        wf = torch.from_numpy(arr)
+    elif isinstance(arr, torch.Tensor):
+        wf = arr
+    else:
+        wf = torch.tensor(arr)
+
+    if wf.dim() > 1:
+        wf = wf.squeeze()
+    return wf.float()

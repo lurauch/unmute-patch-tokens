@@ -6,7 +6,7 @@ import os
 import soundfile as sf
 from torch.utils.data import Dataset
 from data.base import BaseData, BaseTransforms
-
+from data.utils import extract_waveform
 
 class URBANSED(BaseData):
     """Urban SED dataset for audio classification"""
@@ -77,7 +77,8 @@ class _URBANSEDDataset(Dataset):
         return len(self.dataset)
     
     def __getitem__(self, idx):
-        input = self.dataset[idx]["audio"].get_all_samples().data #hf 4.0.0
+        #input = self.dataset[idx]["audio"].get_all_samples().data #hf 4.0.0
+        input = extract_waveform(self.dataset[idx]["audio"])
         y = self.dataset[idx]["labels"]
 
         if self.transform is not None: 
