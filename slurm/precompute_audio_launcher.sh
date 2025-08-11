@@ -21,6 +21,6 @@ LOG_ROOT="/mnt/work/lrauch/protopaper/logs/precompute"
 python precompute_features.py --multirun \
   hydra/launcher=cpu paths=cluster \
   backbone="${BACKBONES}" \
-  dataset="audio/${DATASETS}" \
+  dataset="${DATASETS}" \
   hydra.sweep.dir="${LOG_ROOT}/\${now:%Y-%m-%d_%H-%M}" \
   hydra.sweep.subdir='${dataset.name}_${backbone.name}'
