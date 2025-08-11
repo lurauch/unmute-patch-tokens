@@ -2,15 +2,20 @@ defaults:
   - backbone: eat_base         
   - dataset: audio/urban_sed         
   - paths: cluster
-  - override hydra/job_logging: none
-  - override hydra/hydra_logging: none
   - _self_
 
-hydra:
-  run:
-    dir: .
-  output_subdir: null
-  verbose: false
+  hydra:
+    job_logging:
+      root:
+        handlers: [console, file]
+      handlers:
+        file:
+          class: logging.FileHandler
+          formatter: simple
+          filename: ${hydra.runtime.output_dir}/job.log
+      formatters:
+        simple:
+          format: '%(asctime)s | %(levelname)s | %(message)s'
 
 seed: 1
 
