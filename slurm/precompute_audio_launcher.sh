@@ -16,7 +16,7 @@ cd /mnt/home/lrauch/projects/prototypical
 BACKBONES="eat_base,sslam_base"
 DATASETS="audio/urban_sed"
 
-LOG_ROOT="/mnt/work/lrauch/protopaper/logs/precompute"
+LOG_ROOT="/mnt/work/lrauch/protopaper/logs/"
 
 python precompute_features.py --multirun \
   hydra/launcher=cpu paths=cluster \

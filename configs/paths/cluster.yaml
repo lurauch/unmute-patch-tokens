@@ -1,3 +1,4 @@
-data_path: /mnt/work/lrauch/protopaper/data
-model_path: /mnt/work/lrauch/protopaper/models
-hf_cache_path: /mnt/work/lrauch/protopaper/hf_cache
+base: /mnt/work/lrauch/protopaper
+data_path: ${.base}/data
+model_path: ${.base}/models
+hf_cache_path: ${.base}/data/hf_cache
