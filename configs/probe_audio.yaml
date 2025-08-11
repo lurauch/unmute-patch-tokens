@@ -1,5 +1,5 @@
 defaults: 
-  - head: prototypical_binarized
+  - head: attentive
   - backbone: eat_base
   - dataset: urban_sed
   - optimization: null
