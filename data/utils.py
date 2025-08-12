@@ -560,32 +560,33 @@ class ASiTTransforms():
     
 
 def extract_waveform(audio_obj):
-    import torch, numpy as np, soundfile as sf
-
-    # New HF Datasets (TorchCodec)
-    if hasattr(audio_obj, "get_all_samples"):
-        x = audio_obj.get_all_samples()
-        data = getattr(x, "data", x)
-        wf = torch.as_tensor(data).float()
-
-    # Old HF Datasets: dict with {'array', 'sampling_rate'}
-    elif isinstance(audio_obj, dict) and "array" in audio_obj:
-        wf = torch.as_tensor(audio_obj["array"]).float()
-
-    # Already an array/tensor
-    elif isinstance(audio_obj, np.ndarray) or torch.is_tensor(audio_obj):
-        wf = torch.as_tensor(audio_obj).float()
-
-    # (waveform, sr)
-    elif isinstance(audio_obj, (tuple, list)) and len(audio_obj) == 2:
-        wf = torch.as_tensor(audio_obj[0]).float()
-
-    # File path
-    elif isinstance(audio_obj, str):
-        wav, _ = sf.read(audio_obj)
-        wf = torch.as_tensor(wav).float()
-
+    import torch, soundfile as sf
+    import io
+    import torchaudio
+    # Extract file path and desired sample rate from TorchCodec object
+    target_sr = audio_obj._desired_sample_rate
+            
+    # Try to read from bytes first (more reliable), then fallback to path
+    if hasattr(audio_obj, '_hf_encoded') and 'bytes' in audio_obj._hf_encoded:
+        # Read from bytes using BytesIO
+        audio_bytes = audio_obj._hf_encoded['bytes']
+        wav, original_sr = sf.read(io.BytesIO(audio_bytes))
+    elif hasattr(audio_obj, '_hf_encoded') and 'path' in audio_obj._hf_encoded:
+        # Read from file path
+        file_path = audio_obj._hf_encoded['path']
+        wav, original_sr = sf.read(file_path)
     else:
-        wf = torch.as_tensor(audio_obj).float()
+        raise ValueError("Cannot extract audio data from TorchCodec object")
+    
+    waveform = torch.as_tensor(wav).float()
+    
+    # Resample if needed
+    if original_sr != target_sr:
+        import torchaudio
+        if waveform.dim() == 1:
+            waveform = waveform.unsqueeze(0)
+        waveform = torchaudio.functional.resample(waveform, original_sr, target_sr)
+        waveform = waveform.squeeze(0)
+    
+    return waveform.squeeze()
 
-    return wf.squeeze()

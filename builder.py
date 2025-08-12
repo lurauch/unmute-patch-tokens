@@ -400,7 +400,7 @@ def build_audio_data(args):
         elif args.dataset.name == "desed":
             data = DESED(dataset, transforms=transforms)
         elif args.dataset.name == "urban-sed":
-            data = URBANSED(dataset, transforms=transforms)
+            data = URBANSED(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
         elif args.dataset.name == "spass":
             data = SPASS(dataset, transforms=transforms)
         elif args.dataset.name == "esc50":
@@ -454,11 +454,11 @@ def build_audio_data(args):
             dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, decode=True))
 
             if args.dataset.name == "desed":
-                data = DESED(dataset, transforms=transforms)
+                data = DESED(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
             elif args.dataset.name == "urban-sed":
-                data = URBANSED(dataset, transforms=transforms)
+                data = URBANSED(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
             elif args.dataset.name == "spass":
-                data = SPASS(dataset, transforms=transforms)
+                data = SPASS(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
 
         else:
             raise NotImplementedError(f"Dataset {args.dataset.name} not implemented")
