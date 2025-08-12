@@ -394,21 +394,21 @@ def build_audio_data(args):
         dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, decode=True))
 
         if args.dataset.name == "as-20k":
-            data = AS20K(dataset, transforms=transforms)
+            data = AS20K(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
         elif args.dataset.name == "fsd50k":
-            data = FSD50K(dataset, transforms=transforms)
+            data = FSD50K(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
         elif args.dataset.name == "desed":
-            data = DESED(dataset, transforms=transforms)
+            data = DESED(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
         elif args.dataset.name == "urban-sed":
             data = URBANSED(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
         elif args.dataset.name == "spass":
-            data = SPASS(dataset, transforms=transforms)
+            data = SPASS(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
         elif args.dataset.name == "esc50":
-            data = ESC50(dataset, transforms=transforms)
+            data = ESC50(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg )
         elif args.dataset.name == "ks1":
-            data = KS1(dataset, transforms=transforms)
+            data = KS1(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
         elif args.dataset.name == "ks2":
-            data = KS2(dataset, transforms=transforms)
+            data = KS2(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
         else:
             raise NotImplementedError(f"Dataset {args.dataset.name} not implemented")
         
