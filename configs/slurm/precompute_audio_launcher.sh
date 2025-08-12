@@ -1,6 +1,6 @@
 #!/usr/bin/env zsh
 #SBATCH --partition=service
-#SBATCH --time=00:10:00
+#SBATCH --time=00:60:00
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=1G
 #SBATCH --gres=gpu:0
