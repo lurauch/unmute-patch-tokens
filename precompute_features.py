@@ -24,6 +24,13 @@ def is_audio(name: str) -> bool:
 def main(cfg):
     seed_everything(cfg.seed)
 
+    # Route HF caches to cluster paths (derived from cfg)
+    os.environ.setdefault("HF_HOME", cfg.paths.hf_cache_path)
+    os.environ.setdefault("HF_DATASETS_CACHE", cfg.paths.hf_cache_path)
+    os.environ.setdefault("HF_MODULES_CACHE", os.path.join(cfg.paths.hf_cache_path, "modules"))
+    os.environ.setdefault("HUGGINGFACE_HUB_CACHE", os.path.join(cfg.paths.hf_cache_path, "hub"))
+    os.environ.setdefault("TRANSFORMERS_CACHE", cfg.paths.model_path)
+
     # Decide output dir
     out_dir = os.path.join(cfg.paths.data_path, "precache", cfg.dataset.name, cfg.backbone.name)
     os.makedirs(out_dir, exist_ok=True)
