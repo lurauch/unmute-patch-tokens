@@ -1,0 +1,21 @@
+_target_: hydra_plugins.hydra_submitit_launcher.submitit_launcher.SlurmLauncher
+submitit_folder: ${hydra.sweep.dir}/.submitit/%j
+
+timeout_min: 8940
+nodes: 1
+tasks_per_node: 1
+cpus_per_task: 16
+gpus_per_node: 1
+mem_gb: 300
+
+partition: main
+qos: null
+name: precompute_features
+stderr_to_stdout: true
+max_num_timeout: 0
+
+additional_parameters:
+  gres: "gpu:1"
+  output: "${hydra.sweep.dir}/slurm_%x_%j.out"
+  # Add this to also copy output to a central log
+  # This will create both individual logs AND send a copy to syslog

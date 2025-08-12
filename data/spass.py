@@ -54,7 +54,7 @@ class SPASS(BaseData):
     @property
     def valid_dataset(self):
         if "validation" not in self.dataset.keys():
-            return None
+            return super().valid_dataset
         return _SPASSDataset(
             dataset=self.dataset,
             split="validation",

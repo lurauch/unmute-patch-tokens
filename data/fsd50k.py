@@ -5,6 +5,7 @@ import soundfile as sf
 from torch.utils.data import Dataset
 from datasets import load_dataset
 from data.base import BaseData, BaseTransforms
+from data.utils import extract_waveform
 
 
 class FSD50K(BaseData):
@@ -14,12 +15,14 @@ class FSD50K(BaseData):
                  dataset,
                  transforms: BaseTransforms = None,
                  val_split: float = 0.0,
-                 seed: int = None) -> None:
+                 seed: int = None,
+                 fallback_ffmpeg: bool = False) -> None:
         self.dataset = dataset
+        self.fallback_ffmpeg = fallback_ffmpeg
         self.transforms = transforms if transforms is not None else None
         self.train_transform = self.transforms.train_transform if self.transforms else None
         self.eval_transform = self.transforms.eval_transform if self.transforms else None
-        super().__init__(dataset, val_split, seed)
+        super().__init__(dataset_path=None, val_split=val_split, seed=seed)
 
     @property
     def num_classes(self):
@@ -34,7 +37,8 @@ class FSD50K(BaseData):
         return _FSD50KDataset(
             dataset=self.dataset,
             split="train",
-            transform=self.train_transform
+            transform=self.train_transform,
+            fallback_ffmpeg=self.fallback_ffmpeg
         )
 
     @property
@@ -42,7 +46,19 @@ class FSD50K(BaseData):
         return _FSD50KDataset(
             dataset=self.dataset,
             split="train",
-            transform=self.eval_transform
+            transform=self.eval_transform,
+            fallback_ffmpeg=self.fallback_ffmpeg
+        )
+    
+    @property
+    def valid_dataset(self):
+        if "validation" not in self.dataset.keys():
+            return super().valid_dataset
+        return _FSD50KDataset(
+            dataset=self.dataset,
+            split="validation",
+            transform=self.eval_transform,
+            fallback_ffmpeg=self.fallback_ffmpeg
         )
 
     @property
@@ -50,17 +66,18 @@ class FSD50K(BaseData):
         return _FSD50KDataset(
             dataset=self.dataset,
             split="test",
-            transform=self.eval_transform
+            transform=self.eval_transform,
+            fallback_ffmpeg=self.fallback_ffmpeg
         )
 
 
 class _FSD50KDataset(Dataset):
     """Internal FSD50K dataset wrapper"""
     
-    def __init__(self, dataset, split: str = "train", transform=None):
+    def __init__(self, dataset, split: str = "train", transform=None, fallback_ffmpeg: bool = False):
         self.split = split
         self.transform = transform
-        
+        self.fallback_ffmpeg = fallback_ffmpeg
         # Load the dataset
         self.dataset = dataset[split]
         
@@ -68,7 +85,20 @@ class _FSD50KDataset(Dataset):
         return len(self.dataset)
     
     def __getitem__(self, idx):
-        input = self.dataset[idx]["audio"].get_all_samples().data #hf 4.0.0
+        audio_data = self.dataset[idx]["audio"]
+        
+        if self.fallback_ffmpeg:
+            # On cluster: HF falls back to older format when TorchCodec fails
+            # Returns dict: {"array": waveform_data, "sampling_rate": sr}
+            if isinstance(audio_data, dict) and "array" in audio_data:
+                input = audio_data["array"]
+            else:
+                # If still returns TorchCodec object, extract manually
+                input = extract_waveform(audio_data, fallback_ffmpeg=True)
+        else:
+            # On workstation: HF uses TorchCodec successfully
+            input = audio_data.get_all_samples().data
+        
         y = self.dataset[idx]["labels"]
 
         if self.transform is not None: 

@@ -8,7 +8,7 @@ columns: ["audio", "human_labels"]
 hf_name: agkphysics/AudioSet
 hf_cache_path: ${paths.hf_cache_path}/as20k
 save_to_disk_path: null
-ontology_path: ${paths.data_path}/as20k/audioset_ontology_custom527.json
+ontology_path: ${paths.data_path}/audioset_ontology_custom527.json
 precache_path: ${paths.data_path}/precache/${.name}/${backbone.name}
 
 
