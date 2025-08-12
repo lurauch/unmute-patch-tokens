@@ -43,20 +43,14 @@ class DESED(BaseData):
             fallback_ffmpeg=self.fallback_ffmpeg
         )
     
-    @property
-    def valid_dataset(self):
-        # --- FIX: Check if the 'valid' split exists before creating the dataset ---
-        # The DESED HF dataset doesn't have a 'valid' split, so this will return None.
-        if "valid" not in self.dataset.keys():
-            return None
-        
-        # This code will now only run if a 'valid' split is explicitly found.
-        return _DESEDDataset(
-            dataset=self.dataset,
-            split="valid",
-            transform=self.eval_transform,
-            fallback_ffmpeg=self.fallback_ffmpeg
-        )
+    # @property
+    # def valid_dataset(self):
+    #     return _DESEDDataset(
+    #         dataset=self.dataset,
+    #         split="test",
+    #         transform=self.eval_transform,
+    #         fallback_ffmpeg=self.fallback_ffmpeg
+    #     )
 
     @property
     def train_dataset_eval_transforms(self):
