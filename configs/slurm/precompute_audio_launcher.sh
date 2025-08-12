@@ -23,6 +23,6 @@ python precompute_features.py --multirun \
   backbone="${BACKBONES}" \
   dataset="${DATASETS}" \
   hydra.sweep.dir="${LOG_ROOT}/\${now:%Y-%m-%d_%H-%M}" \
-  hydra.sweep.subdir='${dataset.name}_${backbone.name}' &
+  hydra.sweep.subdir='${dataset.name}_${backbone.name}'
 
-echo "Jobs submitted, launcher exiting"
+echo "Jobs submitted, launcher completed"
