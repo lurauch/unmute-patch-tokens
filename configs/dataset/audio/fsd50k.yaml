@@ -6,9 +6,12 @@ feature_map: True
 load_ram: True
 columns: ["audio", "labels"]
 hf_name: Chand0320/fsd50k_hf
-hf_cache_path: /mnt/lrauch/datasets/FSD50k
+hf_cache_path: ${paths.hf_cache_path}/fsd50k
 save_to_disk_path: null
 ontology_path: ${paths.data_path}/fsd50k_ontology.json
 precache_path: ${paths.data_path}/precache/${.name}/${backbone.name}
 
 #ontology_path: ${paths.data_path}/as20k/audioset_ontology_custom527.json
+
+
+#hf_cache_path: /mnt/lrauch/datasets/FSD50k
