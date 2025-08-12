@@ -15,7 +15,6 @@ export HF_HOME="/mnt/work/lrauch/protopaper/data/hf_cache"
 # Explicitly set the models cache path, which you had as a separate variable
 export TRANSFORMERS_CACHE="/mnt/work/lrauch/protopaper/models"
 
-# Ensure the directories exist
 mkdir -p "$HF_HOME"
 mkdir -p "$TRANSFORMERS_CACHE"
 
@@ -27,9 +26,8 @@ source ~/.zshrc
 conda activate probing
 cd /mnt/home/lrauch/projects/prototypical
 
-# Sweep lists
 BACKBONES="amae_base,asit_base,beats_base_iter3,eat_base,sslam_base"
-DATASETS="audio/desed"
+DATASETS="audio/spass"
 
 LOG_ROOT="/mnt/work/lrauch/protopaper/logs/"
 
