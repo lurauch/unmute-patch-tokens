@@ -10,8 +10,6 @@ hf_cache_path: ${paths.hf_cache_path}/urban-sed
 save_to_disk_path: null
 precache_path: ${paths.data_path}/precache/${.name}/${backbone.name}
 
-#${paths.data_path}/precache/${.name}/${backbone.name}
-
 
 
 

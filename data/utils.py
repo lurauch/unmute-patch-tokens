@@ -588,5 +588,5 @@ def extract_waveform(audio_obj):
         waveform = torchaudio.functional.resample(waveform, original_sr, target_sr)
         waveform = waveform.squeeze(0)
     
-    return waveform.squeeze()
+    return waveform.unsqueeze(0)
 
