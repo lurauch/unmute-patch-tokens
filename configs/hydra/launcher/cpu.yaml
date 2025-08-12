@@ -17,7 +17,5 @@ max_num_timeout: 0
 additional_parameters:
   gres: "gpu:0"
   output: "${hydra.sweep.dir}/slurm_%x_%j.out"
-  # If you want separate stderr, remove stderr_to_stdout above and add:
-  # error:  "${hydra.sweep.dir}/slurm_%x_%j.err"
-  # If you want separate stderr, remove stderr_to_stdout above and add:
-  # error:  "${hydra.runtime.output_dir}/slurm_%x_%j.err"
+  # Add this to also copy output to a central log
+  # This will create both individual logs AND send a copy to syslog
