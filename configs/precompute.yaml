@@ -1,7 +1,7 @@
 defaults:
   - backbone: eat_base
   - dataset: audio/urban_sed
-  - paths: cluster
+  - paths: workstation
   - _self_
 
 seed: 1

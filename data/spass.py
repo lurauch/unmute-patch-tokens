@@ -53,9 +53,11 @@ class SPASS(BaseData):
     
     @property
     def valid_dataset(self):
+        if "validation" not in self.dataset.keys():
+            return None
         return _SPASSDataset(
             dataset=self.dataset,
-            split="valid",
+            split="validation",
             transform=self.eval_transform,
             fallback_ffmpeg=self.fallback_ffmpeg
         )

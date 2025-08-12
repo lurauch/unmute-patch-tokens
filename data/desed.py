@@ -43,14 +43,16 @@ class DESED(BaseData):
             fallback_ffmpeg=self.fallback_ffmpeg
         )
     
-    # @property
-    # def valid_dataset(self):
-    #     return _DESEDDataset(
-    #         dataset=self.dataset,
-    #         split="test",
-    #         transform=self.eval_transform,
-    #         fallback_ffmpeg=self.fallback_ffmpeg
-    #     )
+    @property
+    def valid_dataset(self):
+        if "validation" not in self.dataset.keys():
+            return None
+        return _DESEDDataset(
+            dataset=self.dataset,
+            split="validation",
+            transform=self.eval_transform,
+            fallback_ffmpeg=self.fallback_ffmpeg
+        )
 
     @property
     def train_dataset_eval_transforms(self):

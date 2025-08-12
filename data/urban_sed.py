@@ -52,6 +52,8 @@ class URBANSED(BaseData):
     
     @property
     def valid_dataset(self):
+        if "validation" not in self.dataset.keys():
+            return None
         return _URBANSEDDataset(
             dataset=self.dataset,
             split="validation",

@@ -66,13 +66,13 @@ def main(cfg):
         return out_path
 
     train_path = extract_and_save("train", data.train_dataset)
-    
-    try:
+
+    if data.valid_dataset is not None:
         val_path = extract_and_save("valid", data.valid_dataset)
-    except:
+    else:
         print("No valid dataset found")
         val_path = None
-
+    
     test_path = extract_and_save("test", data.test_dataset)
 
     print(f"precache_path_train: {train_path}")

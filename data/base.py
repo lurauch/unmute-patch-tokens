@@ -37,7 +37,7 @@ class BaseData(ABC):
         if explicit_val is not None:
             self.val_dataset = explicit_val
 
-        else:
+        elif self.val_split > 0: #Todo: not done
             train_indices, val_indices = self._get_train_val_indices(len(self.train_dataset))
             self.train_dataset = Subset(self.train_dataset, indices=train_indices.tolist())
             self.val_dataset = Subset(self.train_dataset_eval_transforms, indices=val_indices.tolist())
@@ -67,7 +67,12 @@ class BaseData(ABC):
     @abstractmethod
     def train_dataset(self):
         pass
-
+    
+    @property
+    @abstractmethod
+    def valid_dataset(self):
+        return None
+    
     @property
     @abstractmethod
     def train_dataset_eval_transforms(self):
