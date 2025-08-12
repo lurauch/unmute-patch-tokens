@@ -13,7 +13,7 @@ conda activate probing
 cd /mnt/home/lrauch/projects/prototypical
 
 # Sweep lists
-BACKBONES="eat_base,sslam_base"
+BACKBONES="amae_base"
 DATASETS="audio/urban_sed"
 
 LOG_ROOT="/mnt/work/lrauch/protopaper/logs/"
