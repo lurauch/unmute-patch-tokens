@@ -22,7 +22,8 @@ class DESED(BaseData):
         self.transforms = transforms if transforms is not None else None
         self.train_transform = self.transforms.train_transform if self.transforms else None
         self.eval_transform = self.transforms.eval_transform if self.transforms else None
-        super().__init__(dataset, val_split, seed)
+        # The super().__init__ call will now work correctly
+        super().__init__(dataset_path=None, val_split=val_split, seed=seed)
 
     @property
     def num_classes(self):
@@ -30,6 +31,7 @@ class DESED(BaseData):
         return 10
 
     def download_datasets(self):
+        # This can remain empty as the dataset object is passed in during __init__
         pass
 
     @property
@@ -43,6 +45,12 @@ class DESED(BaseData):
     
     @property
     def valid_dataset(self):
+        # --- FIX: Check if the 'valid' split exists before creating the dataset ---
+        # The DESED HF dataset doesn't have a 'valid' split, so this will return None.
+        if "valid" not in self.dataset.keys():
+            return None
+        
+        # This code will now only run if a 'valid' split is explicitly found.
         return _DESEDDataset(
             dataset=self.dataset,
             split="valid",
@@ -52,6 +60,10 @@ class DESED(BaseData):
 
     @property
     def train_dataset_eval_transforms(self):
+        """
+        Provides the training dataset but with evaluation transforms.
+        This is used by the BaseData class to create a validation split from the training data.
+        """
         return _DESEDDataset(
             dataset=self.dataset,
             split="train",
@@ -67,7 +79,6 @@ class DESED(BaseData):
             transform=self.eval_transform,
             fallback_ffmpeg=self.fallback_ffmpeg
         )
-
 
 class _DESEDDataset(Dataset):
     """Internal DESED dataset wrapper"""
