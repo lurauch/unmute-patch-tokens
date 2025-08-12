@@ -717,13 +717,15 @@ def build_fsd50k_data(args, transforms):
 
     dataset = dataset.cast_column("labels", class_label)
 
+    column_list = list(args.dataset.columns)
+
     dataset = dataset.map(
-        lambda batch: one_hot_encode(batch, args.dataset.columns, num_classes), 
+        lambda batch: one_hot_encode(batch, column_list, num_classes), 
         batched=True, 
         batch_size=1000, 
         load_from_cache_file=True
     )
-    dataset.set_format("torch", columns=args.dataset.columns, output_all_columns=False)
+    dataset.set_format("torch", columns=column_list, output_all_columns=False)
     dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, decode=True))
     dataset.save_to_disk(os.path.join("/mnt/work/lrauch/protopaper/data/hf_cache/fsd50k/fsd50k_disk"))
     return FSD50K(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
