@@ -33,7 +33,7 @@ LOG_ROOT="/mnt/work/lrauch/protopaper/logs/"
 
 echo "Starting Hydra multirun..."
 python precompute_features.py --multirun \
-  hydra/launcher=cpu paths=cluster \
+  hydra/launcher=gpu paths=cluster \
   backbone="${BACKBONES}" \
   dataset="${DATASETS}" \
   hydra.sweep.dir="${LOG_ROOT}/\${now:%Y-%m-%d_%H-%M}" \
