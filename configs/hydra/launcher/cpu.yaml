@@ -11,13 +11,10 @@ mem_gb: 300
 partition: main
 qos: null
 name: precompute_features
-stderr_to_stdout: true
+stderr_to_stdout: false
 max_num_timeout: 0
 
 additional_parameters:
   gres: "gpu:0"
   output: "${hydra.sweep.dir}/slurm_%x_%j.out"
-  # If you want separate stderr, remove stderr_to_stdout above and add:
-  # error:  "${hydra.sweep.dir}/slurm_%x_%j.err"
-  # If you want separate stderr, remove stderr_to_stdout above and add:
-  # error:  "${hydra.runtime.output_dir}/slurm_%x_%j.err"
+  error: "${hydra.sweep.dir}/slurm_%x_%j.err"
