@@ -94,7 +94,7 @@ class _FSD50KDataset(Dataset):
                 input = audio_data["array"]
             else:
                 # If still returns TorchCodec object, extract manually
-                input = extract_waveform(audio_data, fallback_ffmpeg=True)
+                input = extract_waveform(audio_data)
         else:
             # On workstation: HF uses TorchCodec successfully
             input = audio_data.get_all_samples().data

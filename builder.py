@@ -684,7 +684,7 @@ def build_as20k_data(args, transforms):
 
     dataset.set_format("torch", columns=args.dataset.columns, output_all_columns=False)
     dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, mono=True, decode=True))
-    return AS20K(dataset, transforms=transforms)
+    return AS20K(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
 
 
 def build_fsd50k_data(args, transforms):
@@ -725,7 +725,7 @@ def build_fsd50k_data(args, transforms):
     )
     dataset.set_format("torch", columns=args.dataset.columns, output_all_columns=False)
     dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, decode=True))
-    return FSD50K(dataset, transforms=transforms)
+    return FSD50K(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
 
 
 def build_esc50_data(args, transforms):
@@ -751,4 +751,4 @@ def build_esc50_data(args, transforms):
         dataset_dict = DatasetDict(split_dataset)
         dataset_dict.save_to_disk(args.dataset.save_to_disk_path)
     
-    return ESC50(split_dataset, transforms=transforms)
+    return ESC50(split_dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)

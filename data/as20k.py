@@ -94,7 +94,7 @@ class _AS20KDataset(Dataset):
                 input = audio_data["array"]
             else:
                 # If still returns TorchCodec object, extract manually
-                input = extract_waveform(audio_data, fallback_ffmpeg=True)
+                input = extract_waveform(audio_data)
         else:
             # On workstation: HF uses TorchCodec successfully
             # AS20K has nested audio structure: audio["array"]
