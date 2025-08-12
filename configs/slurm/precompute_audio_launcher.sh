@@ -5,7 +5,7 @@
 #SBATCH --mem=1G
 #SBATCH --gres=gpu:0
 #SBATCH --job-name=precompute_launcher
-#SBATCH --output=/mnt/work/lrauch/protopaper/logs/precompute_launcher_%j_%t.log
+#SBATCH --output=/mnt/work/lrauch/protopaper/logs/precompute_launcher.log
 
 echo "test"
 source ~/.zshrc
