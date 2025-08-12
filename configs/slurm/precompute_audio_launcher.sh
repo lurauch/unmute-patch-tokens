@@ -7,7 +7,22 @@
 #SBATCH --job-name=precompute_launcher
 #SBATCH --output=/mnt/work/lrauch/protopaper/logs/precompute_launcher.log
 
-echo "test"
+echo "Setting Hugging Face cache environment..."
+
+# This path is the same as in your paths/cluster.yaml
+export HF_HOME="/mnt/work/lrauch/protopaper/data/hf_cache"
+
+# Explicitly set the models cache path, which you had as a separate variable
+export TRANSFORMERS_CACHE="/mnt/work/lrauch/protopaper/models"
+
+# Ensure the directories exist
+mkdir -p "$HF_HOME"
+mkdir -p "$TRANSFORMERS_CACHE"
+
+echo "HF_HOME is set to: $HF_HOME"
+echo "TRANSFORMERS_CACHE is set to: $TRANSFORMERS_CACHE"
+
+echo "Activating Conda environment..."
 source ~/.zshrc
 conda activate probing
 cd /mnt/home/lrauch/projects/prototypical
@@ -18,6 +33,7 @@ DATASETS="audio/desed"
 
 LOG_ROOT="/mnt/work/lrauch/protopaper/logs/"
 
+echo "Starting Hydra multirun..."
 python precompute_features.py --multirun \
   hydra/launcher=cpu paths=cluster \
   backbone="${BACKBONES}" \
