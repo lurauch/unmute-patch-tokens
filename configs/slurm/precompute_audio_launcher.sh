@@ -27,7 +27,7 @@ conda activate probing
 cd /mnt/home/lrauch/projects/prototypical
 
 BACKBONES="amae_base,asit_base,beats_base_iter3,eat_base,sslam_base"
-DATASETS="audio/spass"
+DATASETS="audio/fsd50k"
 
 LOG_ROOT="/mnt/work/lrauch/protopaper/logs/"
 
