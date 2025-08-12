@@ -7,7 +7,7 @@ load_ram: True
 columns: ["audio", "labels"]
 hf_name: Chand0320/fsd50k_hf
 hf_cache_path: ${paths.hf_cache_path}/fsd50k
-save_to_disk_path: /mnt/work/lrauch/protopaper/data/hf_cache/fsd50k/fsd50k_disk
+save_to_disk_path: null
 ontology_path: ${paths.data_path}/fsd50k_ontology.json
 precache_path: ${paths.data_path}/precache/${.name}/${backbone.name}
 
@@ -15,3 +15,4 @@ precache_path: ${paths.data_path}/precache/${.name}/${backbone.name}
 
 
 #hf_cache_path: /mnt/lrauch/datasets/FSD50k
+#/mnt/work/lrauch/protopaper/data/hf_cache/fsd50k/fsd50k_disk
