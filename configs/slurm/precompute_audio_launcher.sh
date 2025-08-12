@@ -1,6 +1,6 @@
 #!/usr/bin/env zsh
 #SBATCH --partition=service
-#SBATCH --time=00:60:00
+######SBATCH --time=00:60:00
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=1G
 #SBATCH --gres=gpu:0
@@ -26,15 +26,15 @@ source ~/.zshrc
 conda activate probing
 cd /mnt/home/lrauch/projects/prototypical
 
-#BACKBONES="amae_base,asit_base,beats_base_iter3,eat_base,sslam_base"
+BACKBONES="amae_base,asit_base,beats_base_iter3,eat_base,sslam_base"
 DATASETS="audio/fsd50k"
-BACKBONES="eat_base"
+#BACKBONES="eat_base"
 
 LOG_ROOT="/mnt/work/lrauch/protopaper/logs/"
 
 echo "Starting Hydra multirun..."
 python precompute_features.py --multirun \
-  hydra/launcher=cpu paths=cluster \
+  hydra/launcher=gpu paths=cluster \
   backbone="${BACKBONES}" \
   dataset="${DATASETS}" \
   hydra.sweep.dir="${LOG_ROOT}/\${now:%Y-%m-%d_%H-%M}" \
