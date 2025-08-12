@@ -652,7 +652,7 @@ def validate_precache_path(path: str, backbone_name: str, dataset_name: str, spl
 
 def build_as20k_data(args, transforms):
     """Build AS-20K dataset from HuggingFace."""
-    dataset = load_dataset("agkphysics/AudioSet", "balanced" cache_dir=args.dataset.hf_cache_path)
+    dataset = load_dataset("agkphysics/AudioSet", "balanced", cache_dir=args.dataset.hf_cache_path)
     
     with open(args.dataset.ontology_path, "r") as f: 
         ontology = json.load(f)
