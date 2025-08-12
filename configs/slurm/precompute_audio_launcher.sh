@@ -5,7 +5,7 @@
 #SBATCH --mem=1G
 #SBATCH --gres=gpu:0
 #SBATCH --job-name=precompute_launcher
-#SBATCH --output=/mnt/work/lrauch/protopaper/logs/precompute_launcher.log
+#SBATCH --output=/mnt/work/lrauch/protopaper/logs/precompute_launcher_%j_%t.log
 
 echo "test"
 source ~/.zshrc
@@ -23,4 +23,6 @@ python precompute_features.py --multirun \
   backbone="${BACKBONES}" \
   dataset="${DATASETS}" \
   hydra.sweep.dir="${LOG_ROOT}/\${now:%Y-%m-%d_%H-%M}" \
-  hydra.sweep.subdir='${dataset.name}_${backbone.name}'
+  hydra.sweep.subdir='${dataset.name}_${backbone.name}' &
+
+echo "Jobs submitted, launcher exiting"
