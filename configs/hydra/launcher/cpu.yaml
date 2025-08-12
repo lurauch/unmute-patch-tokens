@@ -16,7 +16,9 @@ max_num_timeout: 0
 
 additional_parameters:
   gres: "gpu:0"
-  output: "${hydra.sweep.dir}/slurm_%x_%j.out"
+  output: "${hydra.sweep.dir}/${hydra.sweep.subdir}/slurm_%x_%j.out"
+  # If you want separate stderr, remove stderr_to_stdout above and add:
+  # error: "${hydra.sweep.dir}/${hydra.sweep.subdir}/slurm_%x_%j.err"
   # If you want separate stderr, remove stderr_to_stdout above and add:
   # error:  "${hydra.sweep.dir}/slurm_%x_%j.err"
   # If you want separate stderr, remove stderr_to_stdout above and add:
