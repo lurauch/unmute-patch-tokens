@@ -4,18 +4,14 @@ defaults:
   - paths: cluster
   - _self_
 
-# hydra:
-#   job_logging:
-#     root:
-#       handlers: [console, file]
-#     handlers:
-#       file:
-#         class: logging.FileHandler
-#         formatter: simple
-#         filename: ${hydra.runtime.output_dir}/job.log
-#     formatters:
-#       simple:
-#         format: '%(asctime)s | %(levelname)s | %(message)s'
+hydra:
+  job:
+    env_set:
+      HF_HOME: ${paths.hf_cache_path}
+      HF_DATASETS_CACHE: ${paths.hf_cache_path}
+      HF_MODULES_CACHE: ${paths.hf_cache_path}/modules
+      HUGGINGFACE_HUB_CACHE: ${paths.hf_cache_path}/hub
+      TRANSFORMERS_CACHE: ${paths.model_path}
 
 seed: 1
 
