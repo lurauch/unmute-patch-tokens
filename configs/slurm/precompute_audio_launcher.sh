@@ -26,15 +26,15 @@ source ~/.zshrc
 conda activate probing_hfdown
 cd /mnt/home/lrauch/projects/prototypical
 
-#BACKBONES="amae_base,asit_base,beats_base_iter3,eat_base,sslam_base"
+BACKBONES="amae_base,asit_base,beats_base_iter3,eat_base,sslam_base"
 DATASETS="audio/as20k"
-BACKBONES="beats_base_iter3+"
+#BACKBONES="beats_base_iter3+"
 
 LOG_ROOT="/mnt/work/lrauch/protopaper/logs/"
 
 echo "Starting Hydra multirun..."
 python precompute_features.py --multirun \
-  hydra/launcher=gpu paths=cluster \
+  hydra/launcher=cpu paths=cluster \
   backbone="${BACKBONES}" \
   dataset="${DATASETS}" \
   hydra.sweep.dir="${LOG_ROOT}/\${now:%Y-%m-%d_%H-%M}" \
