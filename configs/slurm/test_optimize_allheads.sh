@@ -32,6 +32,7 @@ python optimize_hparams.py \
     head=$head \
     backbone=eat_base \
     optimization=slurm_twoway_sobol \
-    mlflow_uri=sqlite:////mnt/work/lrauch/protopaper/exps.db
+    mlflow_uri=sqlite:////mnt/work/lrauch/protopaper/exps.db \
+    trainer.accelerator=cpu \
 
 echo "Completed optimization for head: $head"
