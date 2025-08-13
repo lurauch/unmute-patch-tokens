@@ -23,11 +23,12 @@ echo "TRANSFORMERS_CACHE is set to: $TRANSFORMERS_CACHE"
 
 echo "Activating Conda environment..."
 source ~/.zshrc
-conda activate probing_hfdown
+conda activate probing
 cd /mnt/home/lrauch/projects/prototypical
 
-BACKBONES="amae_base,asit_base,beats_base_iter3,eat_base,sslam_base"
+#BACKBONES="amae_base,asit_base,beats_base_iter3,eat_base,sslam_base"
 DATASETS="audio/as20k"
+BACKBONES="amae_base"
 #BACKBONES="beats_base_iter3+"
 
 LOG_ROOT="/mnt/work/lrauch/protopaper/logs/"
