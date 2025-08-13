@@ -28,7 +28,7 @@ cd /mnt/home/lrauch/projects/prototypical
 
 #BACKBONES="amae_base,asit_base,beats_base_iter3,eat_base,sslam_base"
 DATASETS="audio/fsd50k"
-BACKBONES="beats_base_iter_3+"
+BACKBONES="beats_base_iter3+"
 
 LOG_ROOT="/mnt/work/lrauch/protopaper/logs/"
 
