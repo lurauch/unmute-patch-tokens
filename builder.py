@@ -661,9 +661,11 @@ def build_as20k_data(args, transforms):
     class_label = Sequence(ClassLabel(num_classes=num_classes, names=label_names))
 
     dataset = dataset.cast_column("human_labels", class_label)
+
+    column_list = list(args.dataset.columns)
     
     dataset = dataset.map(
-        lambda batch: one_hot_encode(batch, args.dataset.columns, num_classes), 
+        lambda batch: one_hot_encode(batch, column_list, num_classes), 
         batched=True, 
         batch_size=1000, 
         load_from_cache_file=True
@@ -682,8 +684,9 @@ def build_as20k_data(args, transforms):
             indices_to_keep = [i for i in all_indices if i not in rows_to_remove]
             dataset[split] = split_dataset.select(indices_to_keep)
 
-    dataset.set_format("torch", columns=args.dataset.columns, output_all_columns=False)
-    dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, mono=True, decode=True))
+    dataset.set_format("torch", columns=column_list, output_all_columns=False)
+    dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, decode=True))
+    dataset.save_to_disk(os.path.join("/mnt/work/lrauch/protopaper/data/hf_cache/as20k/as20k_disk"))
     return AS20K(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
 
 
