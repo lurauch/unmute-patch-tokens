@@ -24,5 +24,5 @@ python optimize_hparams.py \
   head=prototypical_binarized \
   backbone=eat_base \
   optimization=slurm_twoway_sobol_prot \
-  mlflow_uri=sqlite:////mnt/work/lrauch/protopaper/exps.db \    
+  mlflow_uri=sqlite:////mnt/work/lrauch/protopaper/exps.db     
 
