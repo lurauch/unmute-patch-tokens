@@ -1,0 +1,25 @@
+#!/usr/bin/env zsh
+#SBATCH --partition=main
+######SBATCH --time=00:60:00
+#SBATCH --cpus-per-task=16
+#SBATCH --mem=300GB
+#SBATCH --gres=gpu:1
+#SBATCH --job-name=test_embeddings
+#SBATCH --output=/mnt/work/lrauch/protopaper/logs/test_embeddings.log
+
+echo "Setting Hugging Face cache environment..."
+export HF_HOME="/mnt/work/lrauch/protopaper/data/hf_cache"
+export TRANSFORMERS_CACHE="/mnt/work/lrauch/protopaper/models"
+echo "HF_HOME is set to: $HF_HOME"
+echo "TRANSFORMERS_CACHE is set to: $TRANSFORMERS_CACHE"
+
+echo "Activating Conda environment..."
+source ~/.zshrc
+conda activate probing
+cd /mnt/home/lrauch/projects/prototypical
+
+
+python main.py \
+  paths=cluster \
+  mlflow_uri=sqlite:////mnt/work/lrauch/protopaper/exps.db \
+
