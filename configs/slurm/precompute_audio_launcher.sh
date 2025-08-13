@@ -26,9 +26,9 @@ source ~/.zshrc
 conda activate probing
 cd /mnt/home/lrauch/projects/prototypical
 
-BACKBONES="amae_base,asit_base,beats_base_iter3,eat_base,sslam_base"
+#BACKBONES="amae_base,asit_base,beats_base_iter3,eat_base,sslam_base"
 DATASETS="audio/fsd50k"
-#BACKBONES="eat_base"
+BACKBONES="beats_iter_3+"
 
 LOG_ROOT="/mnt/work/lrauch/protopaper/logs/"
 

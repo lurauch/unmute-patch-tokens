@@ -727,7 +727,7 @@ def build_fsd50k_data(args, transforms):
     )
     dataset.set_format("torch", columns=column_list, output_all_columns=False)
     dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, decode=True))
-    #dataset.save_to_disk(os.path.join("/mnt/work/lrauch/protopaper/data/hf_cache/fsd50k/fsd50k_disk"))
+    dataset.save_to_disk(os.path.join("/mnt/work/lrauch/protopaper/data/hf_cache/fsd50k/fsd50k_disk"))
     return FSD50K(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
 
 
