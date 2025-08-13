@@ -2,5 +2,6 @@ base: /mnt/work/lrauch/protopaper
 data_path: ${.base}/data
 model_path: ${.base}/models
 hf_cache_path: ${.base}/data/hf_cache
+results_path: ${.base}/results
 fallback_ffmpeg: true
 

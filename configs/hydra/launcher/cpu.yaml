@@ -10,7 +10,7 @@ mem_gb: 300
 
 partition: main
 qos: null
-name: precompute_features
+name: audio_${dataset.name}_${backbone.name}
 stderr_to_stdout: true
 max_num_timeout: 0
 
