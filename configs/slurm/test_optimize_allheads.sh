@@ -2,10 +2,10 @@
 #SBATCH --partition=main
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=150GB
-#SBATCH --gres=gpu:0
+#SBATCH --gres=gpu:1
 #SBATCH --job-name=hpo_heads
-#SBATCH --output=/mnt/work/lrauch/protopaper/logs/hpo/hpo_heads_%a.log
-#SBATCH --array=0-4
+#SBATCH --output=/mnt/work/lrauch/protopaper/logs/hpo/hpo_heads_eat_urban_%a.log
+#SBATCH --array=1-4
 
 echo "Setting Hugging Face cache environment..."
 export HF_HOME="/mnt/work/lrauch/protopaper/data/hf_cache"
@@ -19,7 +19,7 @@ conda activate probing
 cd /mnt/home/lrauch/projects/prototypical
 
 # Define the heads array
-heads=("attentive" "convprobe" "efficient_probing" "linear_concat" "mlp")
+heads=("attentive" "convprobe" "efficient_probing" "mlp")
 
 # Get the head for this array task
 head=${heads[$SLURM_ARRAY_TASK_ID]}
@@ -30,9 +30,10 @@ echo "=========================================="
 python optimize_hparams.py \
     paths=cluster \
     head=$head \
+    dataset=audio/urban_sed \
     backbone=eat_base \
     optimization=slurm_twoway_sobol \
     mlflow_uri=sqlite:////mnt/work/lrauch/protopaper/exps.db \
-    trainer.accelerator=cpu \
+    trainer.accelerator=gpu \
 
 echo "Completed optimization for head: $head"
