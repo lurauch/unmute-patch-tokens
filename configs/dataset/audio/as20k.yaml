@@ -7,7 +7,7 @@ load_ram: True
 columns: ["audio", "human_labels"]
 hf_name: agkphysics/AudioSet
 hf_cache_path: ${paths.hf_cache_path}/as20k
-save_to_disk_path: /mnt/work/lrauch/protopaper/data/hf_cache/fsd50k/fsd50k_disk
+save_to_disk_path: /mnt/work/lrauch/protopaper/data/hf_cache/as20k/as20k_disk
 ontology_path: ${paths.data_path}/audioset_ontology_custom527.json
 precache_path: ${paths.data_path}/precache/${.name}/${backbone.name}
 
