@@ -15,8 +15,8 @@ experiment_name: hpo_${dataset.name}_${backbone.name}
 
 search_space:
   optimizer:
-    lr: [1e-4, 1e-3]
-    weight_decay: [1e-5, 1e-3]
+    lr: [1e-4, 5e-3]
+    weight_decay: [1e-5, 1e-4]
 
 
 reeval_topk: 3

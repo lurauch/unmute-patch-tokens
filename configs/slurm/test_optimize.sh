@@ -21,8 +21,10 @@ cd /mnt/home/lrauch/projects/prototypical
 
 python optimize_hparams.py \
   paths=cluster \
-  head=prototypical_binarized \
+  head=linear \
   backbone=eat_base \
-  optimization=slurm_twoway_sobol_prot \
+  optimization=slurm_twoway_sobol \
+  datamodule.train_batch_size=256 \
+  datamodule.predict_batch_size=256 \
   mlflow_uri=sqlite:////mnt/work/lrauch/protopaper/exps.db     
 
