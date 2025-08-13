@@ -11,7 +11,7 @@ timeout: null
 results_dir: ${paths.results_path}/results_optimization
 storage_path: ${paths.data_path}/optuna_experiments.db
 study_name: 2waysobol_${dataset.name}_${backbone.name}_${head.name}
-experiment_name: hpo_${dataset.name}_${backbone.name}
+experiment_name: hpopt_${dataset.name}_${backbone.name}
 
 search_space:
   optimizer:
