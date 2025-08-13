@@ -42,9 +42,12 @@ class HybridSampler:
     # Add missing required methods
     def before_trial(self, study, trial):
         """Called before a trial starts."""
+        # Add sampler suffix to trial user_attrs for tracking
         if trial.number < self.exploration_trials:
+            trial.set_user_attr("sampler", "sobol")
             return self.sobol_sampler.before_trial(study, trial)
         else:
+            trial.set_user_attr("sampler", "tpe")
             return self.tpe_sampler.before_trial(study, trial)
     
     def after_trial(self, study, trial, state, values):

@@ -4,8 +4,8 @@ trainer:
   logger: mlflow
   num_sanity_val_steps: 0
 
-n_trials: 100
-exploration_ratio: 0.25
+n_trials: 50
+exploration_ratio: 0.50
 load_if_exists: false
 timeout: null
 results_dir: ${paths.results_path}/results_optimization
@@ -15,7 +15,7 @@ experiment_name: hpo_${dataset.name}_${backbone.name}
 
 search_space:
   optimizer:
-    lr: [1e-3, 1e-2]
+    lr: [2e-3, 6e-2]
     weight_decay: [1e-5, 1e-3]
 
 

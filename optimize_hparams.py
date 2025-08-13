@@ -42,9 +42,13 @@ def objective(trial, base_cfg, experiment_name):
         cfg.optimizer.prototype_lr = cfg.optimizer.lr
 
     try:
+        # Get sampler type and create descriptive run name
+        sampler_type = trial.user_attrs.get("sampler", "unknown")
+        run_name = f"trial_{trial.number}_{sampler_type}"
+        
         # Stage A uses pruning
         _, val_metric = train_and_evaluate(
-            cfg, trial, experiment_name, enable_pruning=True, run_name=f"trial_{trial.number}"
+            cfg, trial, experiment_name, enable_pruning=True, run_name=run_name
         )
         return val_metric
     except Exception as e:
