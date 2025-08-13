@@ -9,14 +9,14 @@ exploration_ratio: 0.50
 load_if_exists: false
 timeout: null
 results_dir: ${paths.results_path}/results_optimization
-storage_path: ${paths.data_path}/optuna_experiments.db
+storage_path: ${paths.base}/optuna_experiments.db
 study_name: 2waysobol_${dataset.name}_${backbone.name}_${head.name}
 experiment_name: hpopt_${dataset.name}_${backbone.name}_${head.name}
 
 search_space:
   optimizer:
-    lr: [1e-4, 5e-3]
-    weight_decay: [1e-5, 1e-4]
+    lr: [1e-4, 7e-3]
+    weight_decay: [1e-4, 5e-5]
 
 reeval_topk: 3
 reeval_seeds: [0,1,2]
