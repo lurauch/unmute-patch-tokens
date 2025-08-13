@@ -14,7 +14,7 @@ class AS20K(BaseData):
     def __init__(self,
                  dataset,
                  transforms: BaseTransforms = None,
-                 val_split: float = 0.1,
+                 val_split: float = 0.0,
                  seed: int = None,
                  fallback_ffmpeg: bool = False) -> None:
         self.dataset = dataset
