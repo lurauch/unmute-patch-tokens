@@ -11,12 +11,12 @@ timeout: null
 results_dir: ${paths.results_path}/results_optimization
 storage_path: ${paths.data_path}/optuna_experiments.db
 study_name: 2waysobol_${dataset.name}_${backbone.name}_${head.name}
-experiment_name: hpopt_${dataset.name}_${backbone.name}
+experiment_name: hpopt_${dataset.name}_${backbone.name}_${head.name}
 
 search_space:
   optimizer:
-    lr: [2e-3, 6e-2]
-    weight_decay: [1e-5, 1e-3]
+    lr: [2e-3, 8e-2]
+    weight_decay: [1e-5, 1e-4]
 
 
 reeval_topk: 3

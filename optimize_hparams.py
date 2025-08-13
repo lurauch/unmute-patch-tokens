@@ -246,8 +246,8 @@ def optimize(cfg):
     )
 
     pruner = SuccessiveHalvingPruner(
-        min_resource=3,
-        reduction_factor=3,
+        min_resource=10,
+        reduction_factor=5,
         min_early_stopping_rate=0
     )
 
