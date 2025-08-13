@@ -5,6 +5,9 @@ from torch.utils.data import Dataset, DataLoader
 import hashlib
 import numpy as np
 from tqdm import tqdm
+import torch, soundfile as sf
+import io
+import torchaudio
 
 def setup_rng(seed=None):
     """Returns a numpy random number generator. """
@@ -560,9 +563,6 @@ class ASiTTransforms():
     
 
 def extract_waveform(audio_obj):
-    import torch, soundfile as sf
-    import io
-    import torchaudio
     # Extract file path and desired sample rate from TorchCodec object
     target_sr = audio_obj._desired_sample_rate
             
@@ -578,15 +578,22 @@ def extract_waveform(audio_obj):
     else:
         raise ValueError("Cannot extract audio data from TorchCodec object")
     
-    waveform = torch.as_tensor(wav).float()
+    waveform = torch.as_tensor(wav).float() #(441001,)
+
+    if waveform.dim() > 1: # mono
+        if waveform.shape[0] < waveform.shape[1]:
+            # shape like [2, 44100] - channels first
+            waveform = waveform.mean(dim=0)
+        else:
+            # shape like [44100, 2] - channels last  
+            waveform = waveform.mean(dim=1)
     
     # Resample if needed
     if original_sr != target_sr:
-        import torchaudio
         if waveform.dim() == 1:
-            waveform = waveform.unsqueeze(0)
+            waveform = waveform.unsqueeze(0) #(1, 441001)
         waveform = torchaudio.functional.resample(waveform, original_sr, target_sr)
         waveform = waveform.squeeze(0)
     
-    return waveform.unsqueeze(0)
+    return waveform.unsqueeze(0) #before: [16_000]
 

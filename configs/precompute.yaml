@@ -1,6 +1,6 @@
 defaults:
-  - backbone: eat_base
-  - dataset: audio/urban_sed
+  - backbone: amae_base
+  - dataset: audio/as20k
   - paths: workstation
   - _self_
 
