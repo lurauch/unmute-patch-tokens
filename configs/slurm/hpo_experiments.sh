@@ -5,9 +5,7 @@
 #SBATCH --gres=gpu:1
 #SBATCH --job-name=hpo
 #SBATCH --output=/mnt/work/lrauch/protopaper/logs/hpo/grid_%A_%a.log
-#SBATCH --array=1-160%8   # 8 concurrent jobs; adjust as needed
-
-set -euo pipefail
+#SBATCH --array=1-120%8   # 8 concurrent jobs; adjust as needed
 
 echo "Setting Hugging Face cache environment..."
 export HF_HOME="/mnt/work/lrauch/protopaper/data/hf_cache"
@@ -21,7 +19,7 @@ cd /mnt/home/lrauch/projects/prototypical
 # Grid
 datasets=(desed spass fsd50k as20k)
 backbones=(amae_base asit_base beats_base_iter3 eat_base sslam_base)
-heads=(prototypical_binarized prototypical attentive convprobe efficient_probing linear linear_concat mlp)
+heads=(attentive convprobe efficient_probing linear linear_concat mlp)
 
 nd=${#datasets[@]}
 nb=${#backbones[@]}
