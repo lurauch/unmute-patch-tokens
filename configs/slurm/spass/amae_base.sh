@@ -3,7 +3,7 @@
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=150GB
 #SBATCH --gres=gpu:1
-#SBATCH --job-name= 
+#SBATCH --job-name=hpo_heads_amae_spass
 #SBATCH --output=/mnt/work/lrauch/protopaper/logs/hpo/hpo_heads_amae_spass_%a.log
 #SBATCH --array=1-8
 
