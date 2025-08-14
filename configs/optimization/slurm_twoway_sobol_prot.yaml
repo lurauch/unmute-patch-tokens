@@ -10,7 +10,7 @@ load_if_exists: false
 timeout: null
 results_dir: ${paths.results_path}/results_optimization
 storage_path: ${paths.base}/optuna_experiments.db
-study_name: protopaper2sobol_${dataset.name}_${backbone.name}_${head.name}
+study_name: protopaper_tpesobol_${dataset.name}_${backbone.name}_${head.name}
 experiment_name: HPO_${dataset.name}_${backbone.name}
 
 search_space:
