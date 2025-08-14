@@ -1,11 +1,11 @@
 #!/usr/bin/env zsh
 #SBATCH --partition=main
 #SBATCH --cpus-per-task=16
-#SBATCH --mem=300GB
+#SBATCH --mem=200GB
 #SBATCH --gres=gpu:1
 #SBATCH --job-name=hpo
 #SBATCH --output=/mnt/work/lrauch/protopaper/logs/hpo/grid_%A_%a.log
-#SBATCH --array=0-39
+#SBATCH --array=0-39%8   # 4 * 5 * 2
 
 echo "Setting Hugging Face cache environment..."
 export HF_HOME="/mnt/work/lrauch/protopaper/data/hf_cache"
@@ -16,23 +16,25 @@ source ~/.zshrc
 conda activate probing
 cd /mnt/home/lrauch/projects/prototypical
 
-# Grid
-datasets=(desed spass fsd50k as20k)
-backbones=(amae_base asit_base beats_base_iter3 eat_base sslam_base)
-heads=(prototypical_binarized prototypical)
+# Grid (order: dataset -> backbone -> head; head varies fastest)
+datasets=(desed spass fsd50k as20k)                                   # nd=4
+backbones=(amae_base asit_base beats_base_iter3 eat_base sslam_base)   # nb=5
+heads=(prototypical_binarized prototypical)                            # nh=2
+
 nd=${#datasets[@]}
 nb=${#backbones[@]}
 nh=${#heads[@]}
 
 idx=${SLURM_ARRAY_TASK_ID}
 
-d_idx=$(( idx % nd ))
-b_idx=$(( (idx / nd) % nb ))
-h_idx=$(( idx / (nd * nb) ))
+# mapping: head fastest, then backbone, then dataset
+h_idx=$(( idx % nh ))
+b_idx=$(( (idx / nh) % nb ))
+d_idx=$(( idx / (nh * nb) ))
 
-# Bounds check (in case array range > grid)
-if (( h_idx >= nh )); then
-  echo "Index out of range for grid, exiting."
+# bounds guard
+if (( d_idx >= nd || b_idx >= nb || h_idx >= nh )); then
+  echo "Index out of range (idx=$idx d=$d_idx b=$b_idx h=$h_idx) -> exiting."
   exit 0
 fi
 
