@@ -31,7 +31,7 @@ trainer:
   max_epochs: 30
   accelerator: gpu
   devices: 1
-  precision: bf16
+  precision: bf16-mixed
   logger: mlflow
   enable_checkpointing: False
   sanity_check: False

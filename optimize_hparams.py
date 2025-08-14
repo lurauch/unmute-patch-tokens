@@ -19,6 +19,8 @@ from lightning.pytorch.callbacks import RichProgressBar
 
 from util import HybridSampler
 
+import torch
+torch.set_float32_matmul_precision("medium")
 
 # HPO objective (Stage A)
 # -----------------------------
@@ -256,9 +258,9 @@ def optimize(cfg):
 
     if reset:
         try:
-            optuna.delete_study(study_name=cfg.study_name, storage=storage_url)
-            print(f"Deleted existing study '{cfg.study_name}' from {storage_url}")
-        except optuna_exc.NoSuchStudyError:
+            optuna.delete_study(study_name=cfg.optimization.study_name, storage=storage_url)
+            print(f"Deleted existing study '{cfg.optimization.study_name}' from {storage_url}")
+        except optuna.exceptions.StudyNotFoundError:
             print("No existing study to delete—starting fresh.")
 
     study = optuna.create_study(
