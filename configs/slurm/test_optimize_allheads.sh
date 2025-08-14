@@ -41,6 +41,6 @@ python optimize_hparams.py \
     optimization=$optimization_config \
     mlflow_uri=sqlite:////mnt/work/lrauch/protopaper/exps.db \
     trainer.accelerator=gpu \
-    optimization.reset_study=true
+    optimization.reset_study=false
 
 echo "Completed optimization for head: $head"
