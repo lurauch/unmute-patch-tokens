@@ -5,7 +5,7 @@
 #SBATCH --gres=gpu:1
 #SBATCH --job-name=hpo
 #SBATCH --output=/mnt/work/lrauch/protopaper/logs/hpo/grid_%A_%a.log
-#SBATCH --array=1-120%8   # 8 concurrent jobs; adjust as needed
+#SBATCH --array=0-119
 
 echo "Setting Hugging Face cache environment..."
 export HF_HOME="/mnt/work/lrauch/protopaper/data/hf_cache"

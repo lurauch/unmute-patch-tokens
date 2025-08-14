@@ -44,7 +44,7 @@ def objective(trial, base_cfg, experiment_name):
     try:
         # Get sampler type and create descriptive run name
         sampler_type = trial.user_attrs.get("sampler", "unknown")
-        run_name = f"trial_{trial.number}_{sampler_type}"
+        run_name = f"{base_cfg.head.name}_{trial.number}_{sampler_type}"
         
         # Stage A uses pruning
         _, val_metric = train_and_evaluate(
