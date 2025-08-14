@@ -3,8 +3,8 @@
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=150GB
 #SBATCH --gres=gpu:1
-#SBATCH --job-name=hpo_heads_sslam
-#SBATCH --output=/mnt/work/lrauch/protopaper/logs/hpo/hpo_heads_sslam_urban_%a.log
+#SBATCH --job-name=hpo_heads_amae
+#SBATCH --output=/mnt/work/lrauch/protopaper/logs/hpo/hpo_heads_amae_urban_%a.log
 #SBATCH --array=1-7
 
 echo "Setting Hugging Face cache environment..."
@@ -31,7 +31,7 @@ python optimize_hparams.py \
     paths=cluster \
     head=$head \
     dataset=audio/urban_sed \
-    backbone=sslam_base \
+    backbone=amae_base \
     optimization=slurm_twoway_sobol \
     mlflow_uri=sqlite:////mnt/work/lrauch/protopaper/exps.db \
     trainer.accelerator=gpu \
