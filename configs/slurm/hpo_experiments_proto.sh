@@ -5,7 +5,7 @@
 #SBATCH --gres=gpu:1
 #SBATCH --job-name=hpo
 #SBATCH --output=/mnt/work/lrauch/protopaper/logs/hpo/grid_%A_%a.log
-#SBATCH --array=0-39%8   # 4 * 5 * 2
+#SBATCH --array=0-19%8   # 4 * 5 * 2
 
 echo "Setting Hugging Face cache environment..."
 export HF_HOME="/mnt/work/lrauch/protopaper/data/hf_cache"
@@ -19,7 +19,7 @@ cd /mnt/home/lrauch/projects/prototypical
 # Grid (order: dataset -> backbone -> head; head varies fastest)
 datasets=(desed spass fsd50k as20k)                                   # nd=4
 backbones=(amae_base asit_base beats_base_iter3 eat_base sslam_base)   # nb=5
-heads=(prototypical_binarized prototypical)                            # nh=2
+heads=(prototypical_binarized)                            # nh=1
 
 nd=${#datasets[@]}
 nb=${#backbones[@]}
@@ -50,7 +50,7 @@ python optimize_hparams.py \
   dataset=audio/$DATASET \
   backbone="$BACKBONE" \
   head="$HEAD" \
-  optimization=slurm_twoway_sobol \
+  optimization=slurm_twoway_sobol_prot \
   mlflow_uri=sqlite:////mnt/work/lrauch/protopaper/exps.db \
   trainer.accelerator=gpu
 
