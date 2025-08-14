@@ -3,8 +3,8 @@
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=150GB
 #SBATCH --gres=gpu:1
-#SBATCH --job-name=hpo_heads_amae
-#SBATCH --output=/mnt/work/lrauch/protopaper/logs/hpo/hpo_heads_amae_urban_%a.log
+#SBATCH --job-name=hpo_heads_beats
+#SBATCH --output=/mnt/work/lrauch/protopaper/logs/hpo/hpo_heads_beats_urban_%a.log
 #SBATCH --array=1-7
 
 echo "Setting Hugging Face cache environment..."
@@ -19,7 +19,8 @@ conda activate probing
 cd /mnt/home/lrauch/projects/prototypical
 
 # Define the heads array
-heads=("prototypical_binarized" "attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
+heads=("prototypical_binarized" "prototypical")
+#"attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
 
 # Get the head for this array task
 head=${heads[$SLURM_ARRAY_TASK_ID]}
@@ -32,7 +33,7 @@ python optimize_hparams.py \
     head=$head \
     dataset=audio/urban_sed \
     backbone=amae_base \
-    optimization=slurm_twoway_sobol \
+    optimization=slurm_twoway_sobol_prot \
     mlflow_uri=sqlite:////mnt/work/lrauch/protopaper/exps.db \
     trainer.accelerator=gpu \
 
