@@ -9,9 +9,7 @@
 
 echo "Setting Hugging Face cache environment..."
 export HF_HOME="/mnt/work/lrauch/protopaper/data/hf_cache"
-export TRANSFORMERS_CACHE="/mnt/work/lrauch/protopaper/models"
 echo "HF_HOME is set to: $HF_HOME"
-echo "TRANSFORMERS_CACHE is set to: $TRANSFORMERS_CACHE"
 
 echo "Activating Conda environment..."
 source ~/.zshrc
