@@ -5,7 +5,7 @@
 #SBATCH --gres=gpu:1
 #SBATCH --job-name=hpo
 #SBATCH --output=/mnt/work/lrauch/protopaper/logs/hpo/grid_%A_%a.log
-#SBATCH --array=0-19%8   # 4 * 5 * 2
+#SBATCH --array=0-1%8   # 4 * 5 * 2
 
 echo "Setting Hugging Face cache environment..."
 export HF_HOME="/mnt/work/lrauch/protopaper/data/hf_cache"
@@ -17,8 +17,8 @@ conda activate probing
 cd /mnt/home/lrauch/projects/prototypical
 
 # Grid (order: dataset -> backbone -> head; head varies fastest)
-datasets=(desed spass fsd50k as20k)                                   # nd=4
-backbones=(amae_base asit_base beats_base_iter3 eat_base sslam_base)   # nb=5
+datasets=(urban_sed)                                   # nd=4
+backbones=(beats_base_iter3)   # nb=5
 heads=(prototypical_binarized)                            # nh=1
 
 nd=${#datasets[@]}
