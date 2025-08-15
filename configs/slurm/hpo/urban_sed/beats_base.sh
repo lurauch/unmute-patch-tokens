@@ -3,12 +3,12 @@
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=150GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-8
+#SBATCH --array=1-9
 #SBATCH --output=/dev/null
-#SBATCH --job-name=hpo_beats_base_urban_sed
+#SBATCH --job-name=hpo_beats_base_iter3_urban_sed
 
 # Define variables for dynamic naming
-backbone="beats_base"
+backbone="beats_base_iter3"
 dataset="urban_sed"
 
 # Define the heads array

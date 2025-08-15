@@ -3,7 +3,7 @@
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=150GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-8
+#SBATCH --array=1-9
 #SBATCH --output=/dev/null
 #SBATCH --job-name=hpo_asit_base_urban_sed
 

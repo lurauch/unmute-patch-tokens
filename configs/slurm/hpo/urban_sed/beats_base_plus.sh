@@ -3,7 +3,7 @@
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=150GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-8
+#SBATCH --array=1-8 #WRONG!!
 #SBATCH --output=/dev/null
 #SBATCH --job-name=hpo_beats_base_plus_urban_sed
 
