@@ -21,7 +21,7 @@ n_trials: 50
 exploration_ratio: 0.50
 timeout: null
 
-results_dir: ${paths.results_path}/results_optimization_n
+results_dir: ${paths.results_path}/results_optimization
 study_name: probing_hpo_${dataset.name}_${backbone.name}_${head.name}
 experiment_name: HPO_${dataset.name}_${backbone.name}
 

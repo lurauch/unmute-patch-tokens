@@ -3,8 +3,9 @@
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=150GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-8#6
+#SBATCH --array=1-8
 #SBATCH --output=/dev/null
+#SBATCH --job-name=hpo_beats_base_plus_urban_sed
 
 # Define variables for dynamic naming
 backbone="beats_base_iter3_plus"
@@ -16,12 +17,10 @@ heads=("prototypical_binarized" "prototypical_binarized_simple" "prototypical" "
 # Get the head for this array task
 head=${heads[$SLURM_ARRAY_TASK_ID]}
 
-# Set dynamic job name and output log
+# Set dynamic log path
 job_name="hpo_${head}_${backbone}_${dataset}"
-log_path="/mnt/work/lrauch/protopaper/logs/hpo/${job_name}_%a.log"
+log_path="/mnt/work/lrauch/protopaper/logs/hpo/${job_name}.log"
 
-# Update the job name and output log dynamically
-scontrol update JobId=$SLURM_JOB_ID JobName="$job_name"
 mkdir -p "/mnt/work/lrauch/protopaper/logs/hpo"
 
 # Redirect output to the dynamic log file
@@ -37,7 +36,7 @@ conda activate probing
 cd /mnt/home/lrauch/projects/prototypical
 
 # Set optimization config based on head type
-if [[ "$head" == "prototypical" || "$head" == "prototypical_binarized" ]]; then
+if [[ "$head" == "prototypical" || "$head" == "prototypical_binarized" ]]; then #WRONG HERE WITH SIMPLE!!
     optimization_config="slurm_twoway_sobol_prot"
 else
     optimization_config="slurm_twoway_sobol"
