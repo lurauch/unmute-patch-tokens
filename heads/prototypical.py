@@ -105,56 +105,56 @@ class Prototypical_multi(nn.Module):
         return logits
 
 
-# class Prototypical_multi_binarized(nn.Module):
-#     def __init__(self, dim, num_prototypes, num_classes, topk_k=1):
-#         super().__init__()
-#         self.num_classes = num_classes
-#         self.num_prototypes_per_class = num_prototypes
-#         self.num_prototypes_total = num_prototypes * num_classes
-#         self.topk_k = topk_k
+class Prototypical_multi_binarized_simple(nn.Module):
+    def __init__(self, dim, num_prototypes, num_classes, topk_k=1):
+        super().__init__()
+        self.num_classes = num_classes
+        self.num_prototypes_per_class = num_prototypes
+        self.num_prototypes_total = num_prototypes * num_classes
+        self.topk_k = topk_k
 
-#         # real‑valued weights: binarised on‑the‑fly
-#         # 1x1 convolutional kernels 
-#         self.prototype_vectors = nn.Parameter(torch.randn(
-#             self.num_prototypes_total, dim, 1, 1) * 0.02)
+        # real‑valued weights: binarised on‑the‑fly
+        # 1x1 convolutional kernels 
+        self.prototype_vectors = nn.Parameter(torch.randn(
+            self.num_prototypes_total, dim, 1, 1) * 0.02)
 
-#         self.linear = nn.Linear(self.num_prototypes_total, num_classes)
+        self.linear = nn.Linear(self.num_prototypes_total, num_classes)
 
-#     @staticmethod
-#     def _binarise(x): 
-#         # each weight becomes a single bit (positive 1 or negative 0)
-#         # simple XOR computation instead of floating-point multiply
-#         # built-in regulariser: prevents from memorising tiny numerical values in the training dta
-#         # forward-value tensor (no gradients)
-#         signed_val = (x >= 0).float() * 2.0 - 1.0 # +1/-1
+    @staticmethod
+    def _binarise(x): 
+        # each weight becomes a single bit (positive 1 or negative 0)
+        # simple XOR computation instead of floating-point multiply
+        # built-in regulariser: prevents from memorising tiny numerical values in the training dta
+        # forward-value tensor (no gradients)
+        signed_val = (x >= 0).float() * 2.0 - 1.0 # +1/-1
 
-#         # gradient-only tensor (value=0, grad=∂L/∂x)
-#         grad_pass = x - x.detach()
+        # gradient-only tensor (value=0, grad=∂L/∂x)
+        grad_pass = x - x.detach()
 
-#         # straight-through estimator: makes binarized snaps differentiable
-#         # is the identity whn computing gradients, keeps using snapped +-1 in forward, otherwise the gradient would be flat
-#         return signed_val - grad_pass 
-#         #return (x >= 0).float() * 2.0 - 1.0 + (x - x.detach())
+        # straight-through estimator: makes binarized snaps differentiable
+        # is the identity whn computing gradients, keeps using snapped +-1 in forward, otherwise the gradient would be flat
+        return signed_val - grad_pass 
+        #return (x >= 0).float() * 2.0 - 1.0 + (x - x.detach())
 
-#     def forward(self, x):
-#         # binarise prototypes for similarity
-#         # during forward pass: binarized tensor of ±1
-#         # during backward gradients flow to the master copy tensor
-#         protos_bin = self._binarise(self.prototype_vectors)
+    def forward(self, x):
+        # binarise prototypes for similarity
+        # during forward pass: binarized tensor of ±1
+        # during backward gradients flow to the master copy tensor
+        protos_bin = self._binarise(self.prototype_vectors)
 
-#         # standard cosine similarity (activation)
-#         x_norm = F.normalize(x, dim=1)
-#         p_norm = F.normalize(protos_bin, dim=1)
-#         act = F.conv2d(x_norm, p_norm)              # (B, P, H, W)
+        # standard cosine similarity (activation)
+        x_norm = F.normalize(x, dim=1)
+        p_norm = F.normalize(protos_bin, dim=1)
+        act = F.conv2d(x_norm, p_norm)              # (B, P, H, W)
 
-#         # pooling & classification as before
-#         B, P, _, _ = act.shape
-#         act = act.view(B, P, -1)
-#         k = self.topk_k if self.training else 1
+        # pooling & classification as before
+        B, P, _, _ = act.shape
+        act = act.view(B, P, -1)
+        k = self.topk_k if self.training else 1
 
-#         # top-k pooling: taking the mean of the k strongest hits
-#         pooled = act.topk(k, dim=-1).values.mean(-1)
-#         return self.linear(pooled)
+        # top-k pooling: taking the mean of the k strongest hits
+        pooled = act.topk(k, dim=-1).values.mean(-1)
+        return self.linear(pooled)
     
 class Prototypical_multi_binarized(nn.Module):
     """
