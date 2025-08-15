@@ -1,0 +1,60 @@
+#!/usr/bin/env zsh
+#SBATCH --partition=main
+#SBATCH --cpus-per-task=16
+#SBATCH --mem=200G
+#SBATCH --gres=gpu:0
+#SBATCH --array=1-3
+
+# Define variables for dynamic naming
+dataset="desed"
+
+# Define the backbones array
+#backbones=("amae_base" "asit_base" "beats_base_iter3" "beats_base_iter3+" "eat_base" "sslam_base")
+backbones=("beats_base_iter3" "beats_base_iter3+" "asit_base")
+# Get the backbone for this array task
+backbone=${backbones[$SLURM_ARRAY_TASK_ID]}
+
+# Set dynamic job name and output log
+job_name="precompute_${dataset}_${backbone}"
+log_path="/mnt/work/lrauch/protopaper/logs/precompute/${dataset}_${backbone}.log"
+
+# Update the job name dynamically
+scontrol update JobId=$SLURM_JOB_ID JobName="$job_name"
+mkdir -p "/mnt/work/lrauch/protopaper/logs"
+
+# Redirect output to the dynamic log file
+exec > "$log_path" 2>&1
+
+echo "Setting Hugging Face cache environment..."
+
+# This path is the same as in your paths/cluster.yaml
+export HF_HOME="/mnt/work/lrauch/protopaper/data/hf_cache"
+
+# Explicitly set the models cache path, which you had as a separate variable
+export TRANSFORMERS_CACHE="/mnt/work/lrauch/protopaper/models"
+
+mkdir -p "$HF_HOME"
+mkdir -p "$TRANSFORMERS_CACHE"
+
+echo "HF_HOME is set to: $HF_HOME"
+echo "TRANSFORMERS_CACHE is set to: $TRANSFORMERS_CACHE"
+
+echo "Activating Conda environment..."
+source ~/.zshrc
+conda activate probing
+cd /mnt/home/lrauch/projects/prototypical
+
+echo "Running feature precomputation for:"
+echo "Dataset: $dataset"
+echo "Backbone: $backbone (array task $SLURM_ARRAY_TASK_ID)"
+echo "Job name: $job_name"
+echo "Log path: $log_path"
+echo "=========================================="
+
+# Run precompute_features.py without Hydra multirun
+python precompute_features.py \
+  paths=cluster \
+  backbone=$backbone \
+  dataset=audio/$dataset
+
+echo "Completed feature precomputation for dataset: $dataset, backbone: $backbone"
