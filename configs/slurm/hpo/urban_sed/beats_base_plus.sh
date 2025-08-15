@@ -4,6 +4,7 @@
 #SBATCH --mem=150GB
 #SBATCH --gres=gpu:1
 #SBATCH --array=1-8#6
+#SBATCH --output=/dev/null
 
 # Define variables for dynamic naming
 backbone="beats_base_iter3_plus"
@@ -54,7 +55,7 @@ python optimize_hparams.py \
     paths=cluster \
     head=$head \
     dataset=audio/$dataset \
-    backbone=$backbone \
+    backbone=audio/$backbone \
     optimization=$optimization_config \
     mlflow_uri=sqlite:////mnt/work/lrauch/protopaper/exps.db \
     trainer.accelerator=gpu \
