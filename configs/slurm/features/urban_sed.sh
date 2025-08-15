@@ -4,6 +4,7 @@
 #SBATCH --mem=200G
 #SBATCH --gres=gpu:0
 #SBATCH --array=1-3
+#SBATCH --output=/dev/null
 
 # Define variables for dynamic naming
 dataset="urban_sed"
