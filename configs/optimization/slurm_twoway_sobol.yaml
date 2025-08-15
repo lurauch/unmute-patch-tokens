@@ -22,7 +22,7 @@ exploration_ratio: 0.50
 timeout: null
 
 results_dir: ${paths.results_path}/results_optimization_n
-study_name: probingpaper_hpo_${dataset.name}_${backbone.name}_${head.name}
+study_name: probing_hpo_${dataset.name}_${backbone.name}_${head.name}
 experiment_name: HPO_${dataset.name}_${backbone.name}
 
 search_space:
