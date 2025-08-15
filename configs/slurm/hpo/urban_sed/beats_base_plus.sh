@@ -3,7 +3,7 @@
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=150GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-8#8
+#SBATCH --array=1-8#6
 
 # Define variables for dynamic naming
 backbone="beats_base_iter3_plus"
