@@ -39,7 +39,7 @@ python optimize_hparams.py \
     dataset=audio/desed \
     backbone=amae_base \
     optimization=$optimization_config \
-    mlflow_uri=sqlite:////mnt/work/lrauch/protopaper/exps.db \
+    mlflow_uri=null \
     trainer.accelerator=gpu \
     optimization.reset_study=false
 

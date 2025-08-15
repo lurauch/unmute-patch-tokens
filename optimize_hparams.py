@@ -22,6 +22,7 @@ from util import HybridSampler
 import torch
 torch.set_float32_matmul_precision("medium")
 
+
 # HPO objective (Stage A)
 # -----------------------------
 def objective(trial, base_cfg, experiment_name):
@@ -106,7 +107,7 @@ def train_and_evaluate(cfg, trial, experiment_name, *, enable_pruning=True, run_
         model.save_hyperparameters(hparams)
 
     from lightning.pytorch.callbacks import EarlyStopping
-    callbacks = [RichProgressBar(), EarlyStopping(monitor=metric_name, mode="max", patience=10)]
+    callbacks = [EarlyStopping(monitor=metric_name, mode="max", patience=10)]
 
     if enable_pruning:
         from optuna.integration import PyTorchLightningPruningCallback
@@ -224,15 +225,17 @@ def _reeval_topk(top_trials, base_cfg, experiment_name, seeds=(0, 1, 2)):
 def optimize(cfg):
     """Main optimization function."""
 
-    # Get or create experiment safely
-    experiment = get_or_create_experiment(cfg.optimization.experiment_name, cfg.mlflow_uri)
-    experiment_name = experiment.name
-    print(f"Using experiment: {experiment_name} (ID: {experiment.experiment_id})")
+    if cfg.trainer.logger == "mlflow":
+        experiment = get_or_create_experiment(cfg.optimization.experiment_name, cfg.mlflow_uri)
+        experiment_name = experiment.name
+        print(f"Using MLflow experiment: {experiment_name} (ID: {experiment.experiment_id})")
+    else:
+        experiment_name = "offline"
+        print("MLflow disabled: running in Optuna-only mode (no tracking server).")
 
     n_trials = getattr(cfg.optimization, "n_trials", None)
     exp_trials = getattr(cfg.optimization, "exploration_trials", None)
     exp_ratio = getattr(cfg.optimization, "exploration_ratio", None)
-
     if exp_trials is None:
         if exp_ratio is not None and n_trials is not None:
             raw = int(round(exp_ratio * n_trials))
@@ -253,21 +256,68 @@ def optimize(cfg):
         min_early_stopping_rate=0
     )
 
-    reset = getattr(cfg.optimization, "reset_study", False)
-    storage_url = f"sqlite:///{cfg.optimization.storage_path}"
+    backend = getattr(cfg.optimization, "storage_backend", "journal").lower()
+    study_tag = f"{cfg.dataset.name}_{cfg.backbone.name}_{cfg.head.name}"
 
-    if reset:
-        try:
-            optuna.delete_study(study_name=cfg.optimization.study_name, storage=storage_url)
-            print(f"Deleted existing study '{cfg.optimization.study_name}' from {storage_url}")
-        except optuna.exceptions.StudyNotFoundError:
-            print("No existing study to delete—starting fresh.")
+    if backend == "journal":
+        journal_dir = getattr(cfg.optimization, "journal_dir",
+                              os.path.join(cfg.paths.base, "optuna_journals"))
+        os.makedirs(journal_dir, exist_ok=True)
+        journal_path = os.path.join(journal_dir, f"{study_tag}.log")
+        storage = JournalStorage(JournalFileStorage(journal_path))
+        storage_desc = f"JournalStorage(file={journal_path})"
+
+        # reset_study: remove the journal (and lock) files
+        if getattr(cfg.optimization, "reset_study", False):
+            for p in (journal_path, journal_path + ".lock"):
+                try:
+                    if os.path.exists(p):
+                        os.remove(p)
+                except OSError:
+                    pass
+            print(f"[optuna] Reset: removed journal files for '{study_tag}'")
+
+    elif backend == "sqlite":
+        sqlite_path = cfg.optimization.storage_path  # e.g., /.../optuna_experiments.db
+        sqlite_url = f"sqlite:///{sqlite_path}"
+        storage = RDBStorage(url=sqlite_url)
+        storage_desc = f"RDBStorage(url={sqlite_url})"
+
+        if getattr(cfg.optimization, "reset_study", False):
+            try:
+                optuna.delete_study(study_name=cfg.optimization.study_name, storage=storage)  # noqa
+            except Exception:
+                pass
+            # Optionally nuke file to be sure (dangerous if shared!):
+            try:
+                if os.path.exists(sqlite_path):
+                    os.remove(sqlite_path)
+                    print(f"[optuna] Reset: removed sqlite file {sqlite_path}")
+            except OSError:
+                pass
+
+    elif backend == "postgres":
+        rdb_uri = cfg.optimization.rdb_uri  # e.g., postgresql://USER:PASS@HOST:5432/optuna
+        storage = RDBStorage(url=rdb_uri)
+        storage_desc = f"RDBStorage(url={rdb_uri})"
+
+        if getattr(cfg.optimization, "reset_study", False):
+            try:
+                optuna.delete_study(study_name=cfg.optimization.study_name, storage=storage)
+                print(f"[optuna] Reset: deleted study '{cfg.optimization.study_name}' on Postgres")
+            except optuna.exceptions.StudyNotFoundError:
+                print(f"[optuna] Reset: no existing study '{cfg.optimization.study_name}' on Postgres")
+    else:
+        raise ValueError(f"Unknown optimization.storage_backend='{backend}'")
+
+    print(f"[optuna] Using storage: {storage_desc}")
+
 
     study = optuna.create_study(
         direction="maximize",
         sampler=sampler,
         study_name=cfg.optimization.study_name,
-        storage=f"sqlite:///{cfg.optimization.storage_path}",
+        storage=storage,
         load_if_exists=cfg.optimization.load_if_exists,
         pruner=pruner,
     )
@@ -277,7 +327,8 @@ def optimize(cfg):
         lambda trial: objective(trial, cfg, experiment_name),
         n_trials=cfg.optimization.n_trials,
         timeout=cfg.optimization.timeout,
-        show_progress_bar=True
+        show_progress_bar=True,
+        gc_after_trial=True
     )
 
     # Print stats
@@ -297,13 +348,18 @@ def optimize(cfg):
         print("This usually means no trials have completed successfully yet.")
 
     # Persist Stage-A table
-    study.trials_dataframe().to_csv(f"optuna_results_{cfg.dataset.name}.csv")
+    try:
+        out_csv = f"optuna_results_{cfg.dataset.name}.csv"
+        study.trials_dataframe().to_csv(out_csv, index=False)
+        print(f"Saved trials dataframe to {out_csv}")
+    except Exception as e:
+        print(f"Warning: failed to write trials dataframe: {e}")
 
     # ----- Stage B: top-k multi-seed re-eval -----
     topk = getattr(cfg.optimization, "reeval_topk", 3)
     seeds = tuple(getattr(cfg.optimization, "reeval_seeds", [0, 1, 2]))
 
-    if topk > 0 and len([t for t in study.trials if t.state == TrialState.COMPLETE]) > 0:
+    if topk > 0 and any(t.state == TrialState.COMPLETE for t in study.trials):
         combo_tag = cfg.optimization.study_name
         base_dir = cfg.optimization.results_dir
         results_dir = os.path.join(base_dir, cfg.dataset.name, cfg.backbone.name)

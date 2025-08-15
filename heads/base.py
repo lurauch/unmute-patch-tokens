@@ -66,11 +66,11 @@ class FeatureClassifier(L.LightningModule, ABC):
                 labels = labels.squeeze()
             labels = labels.long()
         loss = self.criterion(logits, labels)
-        self.log('train_loss', loss, on_step=True, on_epoch=True, prog_bar=True)
+        self.log('train_loss', loss, on_step=False, on_epoch=True, prog_bar=True)
 
         if self.orthogonality_loss:
             orthogonality_loss = self.calculate_orthogonality_loss()
-            self.log('train_orthogonality_loss', orthogonality_loss, on_step=True, on_epoch=True, prog_bar=True)
+            self.log('train_orthogonality_loss', orthogonality_loss, on_step=False, on_epoch=True, prog_bar=True)
             loss = loss + orthogonality_loss
 
         return loss
