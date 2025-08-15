@@ -6,7 +6,7 @@
 #SBATCH --array=1-8#8
 
 # Define variables for dynamic naming
-backbone="beats_base_iter3+"
+backbone="beats_base_iter3_plus"
 dataset="urban_sed"
 
 # Define the heads array
