@@ -3,7 +3,7 @@
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=150GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-1
+#SBATCH --array=1-9
 #SBATCH --output=/dev/null
 #SBATCH --job-name=hpo_asit_base_urban_sed
 
@@ -12,8 +12,8 @@ backbone="asit_base"
 dataset="urban_sed"
 
 # Define the heads array
-#heads=("prototypical_binarized" "prototypical_binarized_simple" "prototypical" "attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
-heads=("prototypical_adaptive")
+heads=("prototypical_binarized" "prototypical_binarized_simple" "prototypical" "attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
+#heads=("prototypical_adaptive")
 # Get the head for this array task
 head=${heads[$SLURM_ARRAY_TASK_ID]}
 
@@ -49,15 +49,22 @@ echo "Job name: $job_name"
 echo "Log path: $log_path"
 echo "=========================================="
 
-python optimize_hparams.py \
-    paths=cluster \
-    head=$head \
-    dataset=audio/$dataset \
-    backbone=audio/$backbone \
-    optimization=$optimization_config \
-    mlflow_uri=sqlite:////mnt/work/lrauch/protopaper/exps.db \
-    trainer.accelerator=gpu \
-    trainer.logger=null \
-    optimization.reset_study=true
+PY_ARGS=(
+    paths=cluster
+    head=$head
+    dataset=audio/$dataset
+    backbone=audio/$backbone
+    optimization=$optimization_config
+    mlflow_uri=sqlite:////mnt/work/lrauch/protopaper/exps.db
+    trainer.accelerator=gpu
+    trainer.logger=null
+    optimization.reset_study=false
+)
+
+if [[ $head == *prototypical* ]]; then
+    PY_ARGS+=(head.num_prototypes=10)
+fi
+
+python optimize_hparams.py "${PY_ARGS[@]}"
 
 echo "Completed optimization for head: $head"
