@@ -10,7 +10,8 @@ from optuna.samplers import QMCSampler, TPESampler
 from optuna.trial import TrialState
 from optuna.pruners import SuccessiveHalvingPruner
 from optuna import exceptions as optuna_exc
-from optuna.storages import JournalStorage, JournalFileStorage, RDBStorage
+from optuna.storages import JournalStorage, RDBStorage
+from optuna.storages.journal import JournalFileBackend
 
 
 import hydra
@@ -260,16 +261,14 @@ def optimize(cfg):
 
     backend = getattr(cfg.optimization, "storage_backend", "journal").lower()
     study_tag = f"{cfg.dataset.name}_{cfg.backbone.name}_{cfg.head.name}"
-
+    
     if backend == "journal":
         journal_dir = getattr(cfg.optimization, "journal_dir",
                               os.path.join(cfg.paths.base, "optuna_journals"))
         os.makedirs(journal_dir, exist_ok=True)
         journal_path = os.path.join(journal_dir, f"{study_tag}.log")
-        storage = JournalStorage(JournalFileStorage(journal_path))
-        storage_desc = f"JournalStorage(file={journal_path})"
 
-        # reset_study: remove the journal (and lock) files
+        # reset_study: remove the journal (and lock) files BEFORE creating storage
         if getattr(cfg.optimization, "reset_study", False):
             for p in (journal_path, journal_path + ".lock"):
                 try:
@@ -278,6 +277,10 @@ def optimize(cfg):
                 except OSError:
                     pass
             print(f"[optuna] Reset: removed journal files for '{study_tag}'")
+
+        # Use new JournalFileBackend (Optuna v4+)
+        storage = JournalStorage(JournalFileBackend(journal_path))
+        storage_desc = f"JournalStorage(file={journal_path})"
 
     elif backend == "sqlite":
         sqlite_path = cfg.optimization.storage_path  # e.g., /.../optuna_experiments.db
