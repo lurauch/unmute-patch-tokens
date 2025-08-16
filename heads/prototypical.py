@@ -133,7 +133,7 @@ class Prototypical_multi_binarized_simple(nn.Module):
 
         # straight-through estimator: makes binarized snaps differentiable
         # is the identity whn computing gradients, keeps using snapped +-1 in forward, otherwise the gradient would be flat
-        return signed_val - grad_pass 
+        return signed_val + grad_pass 
         #return (x >= 0).float() * 2.0 - 1.0 + (x - x.detach())
 
     def forward(self, x):
