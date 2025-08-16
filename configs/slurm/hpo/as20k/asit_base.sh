@@ -18,9 +18,9 @@ head=${heads[$SLURM_ARRAY_TASK_ID]}
 
 # Set dynamic log path
 job_name="hpo_${head}_${backbone}_${dataset}"
-log_path="/mnt/work/lrauch/protopaper/logs/hpo/${job_name}.log"
+log_path="/mnt/work/lrauch/protopaper/logs/hpo/as20k/${job_name}.log"
 
-mkdir -p "/mnt/work/lrauch/protopaper/logs/hpo"
+mkdir -p "/mnt/work/lrauch/protopaper/logs/hpo/as20k"
 
 # Redirect output to the dynamic log file
 exec > "$log_path" 2>&1
