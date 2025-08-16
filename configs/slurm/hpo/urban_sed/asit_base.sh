@@ -35,7 +35,7 @@ source ~/.zshrc
 conda activate probing
 cd /mnt/home/lrauch/projects/prototypical
 
-if [[ "$head" == (#i)*prototypical* ]]; then
+if [[ $head == *prototypical* ]]; then
 	optimization_config="slurm_twoway_sobol_prot"
 else
 	optimization_config="slurm_twoway_sobol"
