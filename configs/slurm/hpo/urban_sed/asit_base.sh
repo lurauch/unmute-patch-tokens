@@ -3,7 +3,7 @@
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=150GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-9
+#SBATCH --array=1-2
 #SBATCH --output=/dev/null
 #SBATCH --job-name=hpo_asit_base_urban_sed
 
@@ -12,8 +12,8 @@ backbone="asit_base"
 dataset="urban_sed"
 
 # Define the heads array
-heads=("prototypical_binarized" "prototypical_binarized_simple" "prototypical" "attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
-
+#heads=("prototypical_binarized" "prototypical_binarized_simple" "prototypical" "attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
+heads=("prototypical_binarized_simple")
 # Get the head for this array task
 head=${heads[$SLURM_ARRAY_TASK_ID]}
 
