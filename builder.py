@@ -535,6 +535,17 @@ def build_model(args, num_features, num_classes):
             num_classes=num_classes,
             topk_k=getattr(args.head, 'topk_k', 1),
         )
+    elif args.head.name == "prototypical_adaptive":
+        from heads.prototypical import ProtoBinAdaptive
+        head = ProtoBinAdaptive(
+            dim=num_features,
+            num_classes=num_classes,
+            max_prototypes_per_class=15,
+            learn_tau=True,
+            init_tau=0.07,
+            learn_alpha=True,
+            ste_clip=1.0,
+        )
     else:
         raise NotImplementedError()
     

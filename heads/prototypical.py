@@ -258,7 +258,153 @@ class Prototypical_multi_binarized_scaled(nn.Module):
         # same linear head as original
         return self.linear(proto_scores)
 
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
 
+class ProtoBinAdaptive(nn.Module):
+    """
+    Prototypical multi-label head with:
+      - class-tied binary prototypes (learnable scale),
+      - soft top-k spatial pooling (temperature tau),
+      - learnable per-prototype gates for dynamic sparsity,
+      - optional alignment/diversity regularizers.
+
+    Input:  x in R^{B x D x H x W}  (patch/feature map)
+    Output: logits in R^{B x C}
+    """
+    def __init__(
+        self,
+        dim: int,
+        num_classes: int,
+        max_prototypes_per_class: int = 15,
+        learn_tau: bool = True,
+        init_tau: float = 0.07,           # soft top-k temperature (lower ≈ harder top-k)
+        learn_alpha: bool = True,         # per-prototype scale for binarized weights
+        ste_clip: float = 1.0             # STE derivative support (hard-tanh window)
+    ):
+        super().__init__()
+        self.C = num_classes
+        self.J = max_prototypes_per_class
+        self.D = dim
+        self.ste_clip = float(ste_clip)
+
+        # Prototypes: [C, J, D, 1, 1] (real-valued "master" weights)
+        self.proto = nn.Parameter(0.02 * torch.randn(self.C, self.J, self.D, 1, 1))
+
+        # Per-prototype scale α ≥ 0 to compensate sign binarization (optional but helpful)
+        if learn_alpha:
+            self.alpha = nn.Parameter(torch.ones(self.C, self.J, 1, 1, 1))
+        else:
+            self.register_buffer("alpha", torch.ones(self.C, self.J, 1, 1, 1), persistent=False)
+
+        # Prototype gates g in (0,1): learned importance; encourages dynamic #prototypes
+        self.gate_logits = nn.Parameter(torch.zeros(self.C, self.J))  # init ~ 0.5 after sigmoid
+
+        # Aggregation over prototypes per class: softmax weights a_{c,j}
+        self.proto_logits = nn.Parameter(torch.zeros(self.C, self.J))  # learned mixing over J
+
+        # Spatial soft top-k temperature τ
+        if learn_tau:
+            # Parameterize tau > 0 via softplus
+            self._tau_raw = nn.Parameter(torch.log(torch.exp(torch.tensor(init_tau)) - 1.0))
+        else:
+            self.register_buffer("_tau_raw", torch.log(torch.exp(torch.tensor(init_tau)) - 1.0), persistent=False)
+
+        # Per-class bias for calibration
+        self.bias = nn.Parameter(torch.zeros(self.C))
+
+    @staticmethod
+    def _hard_sign_with_ste(x: torch.Tensor, clip: float) -> torch.Tensor:
+        # Forward: sign(x) in {-1,+1}
+        y = x.sign()
+        # Backward: d/dx ~ 1 in (-clip, clip), 0 outside (hard-tanh STE)
+        ste_grad = x.clamp(-clip, clip) / clip
+        return y.detach() + ste_grad - ste_grad.detach()
+
+    def _binarize(self, w: torch.Tensor) -> torch.Tensor:
+        return self._hard_sign_with_ste(w, self.ste_clip)
+
+    def tau(self) -> torch.Tensor:
+        # strictly positive temperature
+        return F.softplus(self._tau_raw) + 1e-8
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """
+        x: [B, D, H, W]
+        returns logits: [B, C]
+        """
+        B, D, H, W = x.shape
+        assert D == self.D, f"Channel mismatch: got D={D}, expected {self.D}"
+
+        # Normalize features and prototypes for cosine similarity
+        x_norm = F.normalize(x, dim=1)  # [B, D, H, W]
+
+        # Binary prototypes with learnable scale
+        pb = self._binarize(self.proto)                         # [C, J, D, 1, 1]
+        pb = F.normalize(pb, dim=2) * self.alpha                # scale * normalized sign
+
+        # Compute activation maps via 1x1 conv per (c,j)
+        # Reshape (C*J, D, 1, 1) for grouped conv across all prototypes
+        kernels = pb.reshape(self.C * self.J, self.D, 1, 1)
+        act = F.conv2d(x_norm, kernels, bias=None)              # [B, C*J, H, W]
+        act = act.view(B, self.C, self.J, H, W)                 # [B, C, J, H, W]
+
+        # Spatial soft top-k pooling (attention over H*W) with temperature tau
+        tau = self.tau()
+        act_flat = act.view(B, self.C, self.J, -1)              # [B, C, J, HW]
+        # Stabilize with max-trick
+        m = act_flat.max(dim=-1, keepdim=True).values
+        weights = F.softmax((act_flat - m) / tau, dim=-1)       # soft top-k weights
+        pooled = (weights * act_flat).sum(dim=-1) + m.squeeze(-1)  # [B, C, J]
+
+        # Prototype gating & classwise aggregation
+        gates = torch.sigmoid(self.gate_logits).unsqueeze(0)    # [1, C, J]
+        pooled = pooled * gates                                 # mask down unused prototypes
+
+        proto_attn = F.softmax(self.proto_logits, dim=-1).unsqueeze(0)  # [1, C, J]
+        cls_scores = (pooled * proto_attn).sum(dim=-1) + self.bias      # [B, C]
+
+        return cls_scores  # logits for multi-label (use BCEWithLogitsLoss)
+
+    # ---- Optional regularizers ----
+    def gate_l1_loss(self, lam: float = 1e-4) -> torch.Tensor:
+        """ Encourage sparsity over prototypes to make J effectively 'dynamic'. """
+        gates = torch.sigmoid(self.gate_logits)
+        return lam * gates.mean()
+
+    def diversity_loss(self, lam: float = 1e-3) -> torch.Tensor:
+        """ Encourage intra-class prototype diversity (orthogonality in D). """
+        pb = F.normalize(self._binarize(self.proto).squeeze(-1).squeeze(-1), dim=2)  # [C,J,D]
+        loss = 0.0
+        for c in range(self.C):
+            G = torch.matmul(pb[c], pb[c].transpose(0,1))  # [J,J]
+            loss = loss + (G.triu(1)**2).mean()            # penalize off-diagonals
+        return lam * loss / self.C
+
+    def alignment_loss(self, x: torch.Tensor, lam: float = 1e-3) -> torch.Tensor:
+        """
+        Pull each prototype to match some real patch (cluster cost, à la ProtoPNet).
+        Uses the current batch as a negative/positive pool.
+        """
+        with torch.no_grad():
+            x_n = F.normalize(x, dim=1)                    # [B,D,H,W]
+        pb = F.normalize(self._binarize(self.proto), dim=2) # [C,J,D,1,1]
+
+        # All (c,j) vs all patches cosine sim; use conv for speed
+        sims = F.conv2d(x_n, pb.reshape(self.C*self.J, self.D, 1, 1))   # [B, C*J, H, W]
+        sims = sims.amax(dim=(0,2,3))                                    # max over batch & spatial -> [C*J]
+        # We *maximize* similarity ⇒ minimize (1 - max_sim)
+        return lam * (1.0 - sims).relu().mean()
+
+    @torch.no_grad()
+    def prune(self, threshold: float = 0.1):
+        """
+        Prune prototypes with small gates by zeroing their gate logits.
+        This makes the model effectively use fewer prototypes.
+        """
+        g = torch.sigmoid(self.gate_logits)
+        self.gate_logits[g < threshold] = torch.tensor(-10.0, device=g.device)
 
 # class Prototypical_multi_binarized(nn.Module):
 #     """

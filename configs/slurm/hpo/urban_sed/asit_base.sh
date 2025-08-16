@@ -13,7 +13,7 @@ dataset="urban_sed"
 
 # Define the heads array
 #heads=("prototypical_binarized" "prototypical_binarized_simple" "prototypical" "attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
-heads=("prototypical_binarized_simple")
+heads=("prototypical_adaptive")
 # Get the head for this array task
 head=${heads[$SLURM_ARRAY_TASK_ID]}
 
@@ -35,11 +35,10 @@ source ~/.zshrc
 conda activate probing
 cd /mnt/home/lrauch/projects/prototypical
 
-# Set optimization config based on head type
-if [[ "$head" == "prototypical" || "$head" == "prototypical_binarized" || "$head" == "prototypical_binarized_simple" ]]; then
-    optimization_config="slurm_twoway_sobol_prot"
+if [[ "$head" == (#i)*prototypical* ]]; then
+	optimization_config="slurm_twoway_sobol_prot"
 else
-    optimization_config="slurm_twoway_sobol"
+	optimization_config="slurm_twoway_sobol"
 fi
 
 echo "Running optimization for head: $head (array task $SLURM_ARRAY_TASK_ID)"
