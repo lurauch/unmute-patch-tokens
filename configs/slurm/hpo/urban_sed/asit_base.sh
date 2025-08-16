@@ -3,7 +3,7 @@
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=150GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-2
+#SBATCH --array=1-1
 #SBATCH --output=/dev/null
 #SBATCH --job-name=hpo_asit_base_urban_sed
 
@@ -59,6 +59,7 @@ python optimize_hparams.py \
     mlflow_uri=sqlite:////mnt/work/lrauch/protopaper/exps.db \
     trainer.accelerator=gpu \
     optimization.reset_study=false \
-    trainer.logger=null
+    trainer.logger=null \
+    optimization.reset_study=true
 
 echo "Completed optimization for head: $head"
