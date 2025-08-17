@@ -101,7 +101,12 @@ def build_backbone(args):
             use_ema: bool = False,   # set True if you decide _ema contains a *state dict*; here it seems not.
             strict_report: int = 20  # how many missing/unexpected keys to print
         ):
-            raw = torch.load(sslam_ckpt_path, map_location="cpu")
+            try:
+               raw = torch.load(sslam_ckpt_path, map_location="cpu", weights_only=False)
+            except TypeError:
+                # PyTorch < 2.6 doesn't support weights_only kwarg
+               raw = torch.load(sslam_ckpt_path, map_location="cpu")
+
             sd_in = raw["model"] if isinstance(raw["model"], dict) else raw["model"].state_dict()
 
             # If checkpoint stored EMA weights as a nested dict, optionally switch:

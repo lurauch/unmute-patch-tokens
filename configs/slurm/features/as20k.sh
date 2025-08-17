@@ -3,7 +3,7 @@
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=200G
 #SBATCH --gres=gpu:0
-#SBATCH --array=1-3
+#SBATCH --array=1-1
 #SBATCH --output=/dev/null
 #SBATCH --job-name=precompute_as20k
 
@@ -13,7 +13,8 @@ dataset="as20k"
 # Define the backbones array
 #backbones=("amae_base" "asit_base" "beats_base_iter3" "beats_base_iter3+" "eat_base" "sslam_base")
 #backbones=("beats_base_iter3" "beats_base_iter3_plus" "asit_base")
-backbones=("amae_base_plus" "eat_base_plus" "sslam_base_plus")
+#backbones=("amae_base_plus" "eat_base_plus" "sslam_base_plus")
+backbones=("sslam_base_plus")
 #backbones=("amae_base_plus")
 # Get the backbone for this array task
 backbone=${backbones[$SLURM_ARRAY_TASK_ID]}
