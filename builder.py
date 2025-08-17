@@ -104,7 +104,6 @@ def build_backbone(args):
             try:
                raw = torch.load(sslam_ckpt_path, map_location="cpu", weights_only=False)
             except TypeError:
-                # PyTorch < 2.6 doesn't support weights_only kwarg
                raw = torch.load(sslam_ckpt_path, map_location="cpu")
 
             sd_in = raw["model"] if isinstance(raw["model"], dict) else raw["model"].state_dict()
@@ -116,26 +115,32 @@ def build_backbone(args):
             converted = {}
 
             for k, v in sd_in.items():
-                # Skip decoder & EMA blobs
-                if k.startswith("modality_encoders.IMAGE.decoder."):
+                # Normalize: handle checkpoints that include a "model." prefix
+                k_norm = k[6:] if k.startswith("model.") else k
+
+                # Skip decoder & EMA blobs and classification head
+                if k_norm.startswith("modality_encoders.IMAGE.decoder."):
                     continue
-                if k == "_ema":
+                if k_norm == "_ema":
+                    continue
+                if k_norm.startswith("fc_norm") or k_norm.startswith("head"):
                     continue
 
-                if k.startswith("modality_encoders.IMAGE.extra_tokens"):
-                    new_k = k.replace("modality_encoders.IMAGE.", "model.")
-                elif k.startswith("modality_encoders.IMAGE.local_encoder."):
-                    new_k = k.replace("modality_encoders.IMAGE.", "model.")
-                elif k.startswith("modality_encoders.IMAGE.fixed_positional_encoder."):
-                    new_k = k.replace("modality_encoders.IMAGE.", "model.")
-                elif k.startswith("modality_encoders.IMAGE.context_encoder.norm."):
-                    new_k = k.replace("modality_encoders.IMAGE.context_encoder.norm", "model.pre_norm")
-                elif k.startswith("blocks."):
-                    new_k = "model." + k   # add prefix
+                if k_norm.startswith("modality_encoders.IMAGE.extra_tokens"):
+                    new_k = "model." + k_norm.replace("modality_encoders.IMAGE.", "")
+                elif k_norm.startswith("modality_encoders.IMAGE.local_encoder."):
+                    new_k = "model." + k_norm.replace("modality_encoders.IMAGE.", "")
+                elif k_norm.startswith("modality_encoders.IMAGE.fixed_positional_encoder."):
+                    new_k = "model." + k_norm.replace("modality_encoders.IMAGE.", "")
+                elif k_norm.startswith("modality_encoders.IMAGE.context_encoder.norm."):
+                    suffix = k_norm[len("modality_encoders.IMAGE.context_encoder.norm"):]
+                    new_k = "model.pre_norm" + suffix
+                elif k_norm.startswith("blocks."):
+                    new_k = "model." + k_norm
                 else:
-                    # Unknown key pattern – skip (log it)
                     print(f"[WARN] Skipping unrecognized key: {k}")
                     continue
+
                 converted[new_k] = v
 
             eat_sd = eat_model.state_dict()
@@ -148,7 +153,7 @@ def build_backbone(args):
 
             missing, unexpected = eat_model.load_state_dict(converted, strict=False)
 
-            print(f"Loaded SSLAM -> EAT. Missing={len(missing)} Unexpected={len(unexpected)}")
+            print(f"Loaded {args.backbone.name} -> EAT. Missing={len(missing)} Unexpected={len(unexpected)}")
             if missing:
                 print("First missing:", missing[:strict_report])
             if unexpected:

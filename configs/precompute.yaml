@@ -1,6 +1,6 @@
 defaults:
-  - backbone: audio/asit_base
-  - dataset: audio/as20k
+  - backbone: audio/sslam_base
+  - dataset: audio/urban_sed
   - paths: workstation
   - _self_
 
