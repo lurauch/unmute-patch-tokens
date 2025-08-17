@@ -57,7 +57,7 @@ echo "=========================================="
 # Run precompute_features.py without Hydra multirun
 python precompute_features.py \
   paths=cluster \
-  backbone=$backbone \
+  backbone=audio/$backbone \
   dataset=audio/$dataset
 
 echo "Completed feature precomputation for dataset: $dataset, backbone: $backbone"
