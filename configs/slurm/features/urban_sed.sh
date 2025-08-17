@@ -12,18 +12,15 @@ dataset="urban_sed"
 # Define the backbones array
 #backbones=("amae_base" "asit_base" "beats_base_iter3" "beats_base_iter3+" "eat_base" "sslam_base")
 #backbones=("beats_base_iter3" "beats_base_iter3_plus" "asit_base")
-backbones = ("amae_base_plus" "eat_base_plus" "sslam_base_plus")
+backbones=("amae_base_plus" "eat_base_plus" "sslam_base_plus")
 
 # Get the backbone for this array task
 backbone=${backbones[$SLURM_ARRAY_TASK_ID]}
 
 # Set dynamic job name and output log
 job_name="precompute_${dataset}_${backbone}"
-log_path="/mnt/work/lrauch/protopaper/logs/precompute/${dataset}_${backbone}.log"
+log_path="/mnt/work/lrauch/protopaper/logs/precompute/${job_name}.log"
 
-# Update the job name dynamically
-scontrol update JobId=$SLURM_JOB_ID JobName="$job_name"
-mkdir -p "/mnt/work/lrauch/protopaper/logs"
 
 # Redirect output to the dynamic log file
 exec > "$log_path" 2>&1
