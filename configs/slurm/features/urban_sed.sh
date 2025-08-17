@@ -5,6 +5,7 @@
 #SBATCH --gres=gpu:0
 #SBATCH --array=1-1
 #SBATCH --output=/dev/null
+#SBATCH --job-name=precompute_urban_sed
 
 # Define variables for dynamic naming
 dataset="urban_sed"
