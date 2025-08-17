@@ -1,5 +1,5 @@
 defaults:
-  - backbone: amae_base
+  - backbone: audio/asit_base
   - dataset: audio/as20k
   - paths: workstation
   - _self_

@@ -1,0 +1,8 @@
+name: sslam_base_plus
+size: base
+feature_dim: 768
+sample_rate: 16_000
+target_length: 1_024
+norm_mean: -4.268
+norm_std: 4.569
+ckpt_path: ${paths.model_path}/sslam_base_plus.pt

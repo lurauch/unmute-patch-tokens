@@ -74,25 +74,19 @@ def build_backbone(args):
         torch.hub.set_dir(torch_hub_dir)
         backbone = torch.hub.load('facebookresearch/capi:main', 'capi_vitl14_lvd')
     
-    elif args.backbone.name == "eat_base" or args.backbone.name == "eat_large": 
+    elif args.backbone.name == "eat_base" or args.backbone.name == "eat_large" or args.backbone.name == "eat_base_plus": 
         cache_dir = os.path.join(args.paths.model_path)
 
-        if args.backbone.size == "base":
-            model = AutoModel.from_pretrained(
-                "worstchan/EAT-base_epoch30_pretrain",
-                cache_dir=cache_dir,
-                trust_remote_code=True
-            )
-        elif args.backbone.size == "large":
-            model = AutoModel.from_pretrained(
-                "worstchan/EAT-large_epoch20_pretrain",
-                cache_dir=cache_dir,
-                trust_remote_code=True
-            )
+        model = AutoModel.from_pretrained(
+            args.backbone.hf_name,
+            cache_dir=cache_dir,
+            trust_remote_code=True
+        )
 
         backbone = model.eval()
-    
+
     elif "sslam" in args.backbone.name: 
+
         cache_dir = os.path.join(args.paths.model_path)
 
         model = AutoModel.from_pretrained(
@@ -160,13 +154,14 @@ def build_backbone(args):
         sslam_model,_ = load_sslam_into_eat(model, args.backbone.ckpt_path)
         backbone = sslam_model.eval()
     
-    elif "amae" in args.backbone.name:
-        cache_dir = os.path.join(args.paths.model_path)
-
+    elif "amae" in args.backbone.name:                
         if args.backbone.size == "base":
+            print(f"Loading {args.backbone.name} from {args.backbone.hf_name}")
             model = timm.create_model(
-                "hf_hub:gaunernst/vit_base_patch16_1024_128.audiomae_as2m", 
+                args.backbone.hf_name, 
                 pretrained=True)
+        else:
+            raise NotImplementedError(f"Backbone size {args.backbone.size} not implemented")
 
         backbone = model.eval()
     
@@ -185,7 +180,7 @@ def build_backbone(args):
         ckpt = torch.load(ckpt_dir, map_location="cpu", weights_only=False)
         state_dict = ckpt["student"]
         
-        # Detect original training dimensions from checkpoint
+        # detect original training dimensions from checkpoint
         pos_embed_shape = None
         for key, value in state_dict.items():
             if key.endswith("pos_embed"):
@@ -202,9 +197,9 @@ def build_backbone(args):
         
         print(f"Detected original audio_size: {orig_audio_size}")
         
-        # Initialize model with ORIGINAL training dimensions (not target)
+        # Initialize model with original training dimensions (not target)
         model = VisionTransformer(
-            audio_size=orig_audio_size,  # Use original dimensions!
+            audio_size=orig_audio_size,  # og dimensions
             patch_size=[16, 16],
             in_chans=1,
             embed_dim=768,
@@ -217,7 +212,7 @@ def build_backbone(args):
             drop_path_rate=0.
         )
         
-        # Convert student keys to match model's expected keys
+        # convert student keys to match model's expected keys
         model_state_dict = {}
         for key, value in state_dict.items():
             if key.startswith("module.backbone."):
@@ -235,7 +230,6 @@ def build_backbone(args):
         missing_keys, unexpected_keys = model.load_state_dict(model_state_dict, strict=False)
         
         print(f"Loaded ASiT student backbone with original audio_size={orig_audio_size}")
-        #print(f"Runtime interpolation will handle target size [1024, 128]")
         print(f"Missing keys: {len(missing_keys)}")
         print(f"Unexpected keys: {len(unexpected_keys)}")
         
