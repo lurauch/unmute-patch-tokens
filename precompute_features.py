@@ -4,6 +4,8 @@ import torch
 import hydra
 from omegaconf import OmegaConf
 from lightning import seed_everything
+import torch
+torch.set_float32_matmul_precision("medium")
 
 from builder import (
     build_backbone, build_audio_data, build_image_data,
