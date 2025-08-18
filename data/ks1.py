@@ -2,107 +2,104 @@ from torch.utils.data import Dataset
 from data.base import BaseData, BaseTransforms
 import torch
 import numpy as np
+import io
+import soundfile as sf
 import torchaudio
 
-# Conventional 10 target keywords (KWS-12 protocol)
 KEYWORDS = ["yes", "no", "up", "down", "left", "right", "on", "off", "stop", "go"]
 
+def _to_fixed_length(wav: np.ndarray, L: int) -> np.ndarray:
+    T = len(wav)
+    if T == L:
+        return wav
+    if T > L:
+        return wav[:L]
+    out = np.zeros(L, dtype=np.float32)
+    out[:T] = wav
+    return out
 
-def _to_float32_np(t: torch.Tensor) -> np.ndarray:
-    # t: [C, T] or [T]
-    if t.dtype != torch.float32:
-        t = t.to(torch.float32)
+def _mono_np(arr: np.ndarray) -> np.ndarray:
+    if arr.ndim == 1:
+        return arr.astype(np.float32, copy=False)
+    # (C,T) or (T,C)
+    if arr.shape[0] < arr.shape[1]:  # channels-first
+        return arr.mean(axis=0, dtype=np.float32)
+    else:                             # channels-last
+        return arr.mean(axis=1, dtype=np.float32)
+
+def _resample_np(wav: np.ndarray, orig_sr: int, target_sr: int) -> np.ndarray:
+    if orig_sr == target_sr:
+        return wav.astype(np.float32, copy=False)
+    t = torch.from_numpy(wav.astype(np.float32))
+    t = torchaudio.functional.resample(t, orig_sr, target_sr)
     return t.cpu().numpy()
 
+def _read_sf_bytes_or_path(audio_obj, target_sr: int, is_noise: bool, one_sec_frames: int,
+                           deterministic: bool) -> np.ndarray:
+    """
+    Read with soundfile: prefer bytes, else path. If noise and we have a path,
+    use start/frames to read just ~1s without loading the whole file.
+    """
+    # bytes first
+    if hasattr(audio_obj, "_hf_encoded") and "bytes" in audio_obj._hf_encoded:
+        audio_bytes = audio_obj._hf_encoded["bytes"]
+        wav, original_sr = sf.read(io.BytesIO(audio_bytes), dtype="float32", always_2d=False)
+        wav = _mono_np(wav)
+        wav = _resample_np(wav, original_sr, target_sr)
+        # slice after resample (we loaded all bytes)
+        if is_noise and len(wav) > one_sec_frames:
+            start = 0 if deterministic else np.random.randint(0, len(wav) - one_sec_frames + 1)
+            wav = wav[start:start + one_sec_frames]
+        return wav
 
-def _mix_mono(wave: torch.Tensor) -> torch.Tensor:
-    # wave: [C, T] or [T]
-    if wave.ndim == 1:
-        return wave
-    if wave.size(0) == 1:
-        return wave[0]
-    return wave.mean(dim=0)  # [T]
-
-
-def _resample_if_needed(wave_mono: torch.Tensor, sr: int, target_sr: int) -> torch.Tensor:
-    if sr == target_sr:
-        return wave_mono
-    return torchaudio.functional.resample(wave_mono, sr, target_sr)
-
-
-def _load_full_torchaudio(path: str, target_sr: int) -> np.ndarray:
-    # Robust full read via torchaudio
-    wave, sr = torchaudio.load(path)  # [C, T], int16/float
-    wave = _mix_mono(wave)            # [T]
-    wave = _resample_if_needed(wave, sr, target_sr)
-    return _to_float32_np(wave)       # [T], float32
-
-
-def _load_segment_1s_torchaudio(path: str, target_sr: int, deterministic: bool) -> np.ndarray:
-    # Read ~1s without loading the whole file (fast)
-    info = torchaudio.info(path)
-    sr = info.sample_rate
-    total = info.num_frames
-    seg = max(sr, 1)
-
-    if total <= seg:
-        # Short file: fall back to full read, pad later
-        return _load_full_torchaudio(path, target_sr)
-
-    if deterministic:
-        frame_offset = 0
-    else:
-        frame_offset = np.random.randint(0, total - seg + 1)
-
-    wave, _ = torchaudio.load(path, frame_offset=frame_offset, num_frames=seg)  # [C, seg]
-    wave = _mix_mono(wave)                          # [seg]
-    wave = _resample_if_needed(wave, sr, target_sr) # [~target_sr]
-    return _to_float32_np(wave)
-
-
-def _ensure_from_array(arr: np.ndarray, sr: int, target_sr: int) -> np.ndarray:
-    # Accepts HF-provided array; mixes to mono and resamples with torchaudio
-    t = torch.from_numpy(arr)
-    if t.ndim == 2:
-        if t.size(0) > t.size(1):
-            t = t.mean(dim=1)
+    # then path
+    if hasattr(audio_obj, "_hf_encoded") and "path" in audio_obj._hf_encoded:
+        file_path = audio_obj._hf_encoded["path"]
+        if is_noise:
+            # fast 1s segment read
+            info = sf.info(file_path)
+            orig_sr = info.samplerate
+            total = info.frames
+            seg = max(orig_sr, 1)
+            if total > seg:
+                start_frame = 0 if deterministic else np.random.randint(0, total - seg + 1)
+                wav, sr = sf.read(file_path, start=start_frame, frames=seg, dtype="float32", always_2d=False)
+            else:
+                wav, sr = sf.read(file_path, dtype="float32", always_2d=False)
         else:
-            t = t.mean(dim=0)
-    t = t.to(torch.float32)
-    t = _resample_if_needed(t, sr, target_sr)
-    return _to_float32_np(t)
+            wav, sr = sf.read(file_path, dtype="float32", always_2d=False)
+        wav = _mono_np(wav)
+        wav = _resample_np(wav, sr, target_sr)
+        return wav
 
+    raise ValueError("Cannot extract audio data from TorchCodec object (no bytes/path).")
 
 class KS1(BaseData):
     """
-    KS1: 12-class keyword spotting (10 keywords + _silence_ + _unknown_).
-    Background noise from '_background_noise_' is sliced into 1s windows by default.
+    KS1: 12-class (10 keywords + _silence_ + _unknown_).
+    Uses soundfile in fallback path (bytes→sf, path→sf) and TorchCodec otherwise.
+    Background noise/silence is cropped to 1s (random in train, deterministic in val/test).
     """
-
-    def __init__(
-        self,
-        dataset,
-        transforms: BaseTransforms = None,
-        val_split: float = 0.0,
-        seed: int = None,
-        target_sr: int = 16_000,
-        silence_policy: str = "slice",  # {"slice","skip"}
-        fixed_length: bool = True,
-        fallback_ffmpeg: bool = False,  # kept for API compatibility; unused here
-    ) -> None:
+    def __init__(self,
+                 dataset,
+                 transforms: BaseTransforms = None,
+                 val_split: float = 0.0,
+                 seed: int = None,
+                 fallback_ffmpeg: bool = False,
+                 target_sr: int = 16_000,
+                 fixed_length: bool = True) -> None:
         self.dataset = dataset
+        self.fallback_ffmpeg = fallback_ffmpeg
         self.transforms = transforms if transforms is not None else None
         self.train_transform = self.transforms.train_transform if self.transforms else None
         self.eval_transform = self.transforms.eval_transform if self.transforms else None
         self.target_sr = target_sr
-        self.silence_policy = silence_policy
         self.fixed_length = fixed_length
-        self.fallback_ffmpeg = fallback_ffmpeg
         super().__init__(dataset, val_split, seed)
 
     @property
     def num_classes(self):
-        return 12  # 10 keywords + silence + unknown
+        return 12
 
     @property
     def class_names(self):
@@ -113,158 +110,94 @@ class KS1(BaseData):
 
     @property
     def train_dataset(self):
-        return _KS1Dataset(
-            dataset=self.dataset,
-            split="train",
-            transform=self.train_transform,
-            target_sr=self.target_sr,
-            silence_policy=self.silence_policy,
-            fixed_length=self.fixed_length,
-        )
+        return _KS1Dataset(self.dataset, "train", self.train_transform,
+                           self.fallback_ffmpeg, self.target_sr, self.fixed_length)
 
     @property
     def valid_dataset(self):
         if "validation" not in self.dataset.keys():
             return None
-        return _KS1Dataset(
-            dataset=self.dataset,
-            split="validation",
-            transform=self.eval_transform,
-            target_sr=self.target_sr,
-            silence_policy=self.silence_policy,
-            fixed_length=self.fixed_length,
-        )
+        return _KS1Dataset(self.dataset, "validation", self.eval_transform,
+                           self.fallback_ffmpeg, self.target_sr, self.fixed_length)
 
     @property
     def train_dataset_eval_transforms(self):
-        return _KS1Dataset(
-            dataset=self.dataset,
-            split="train",
-            transform=self.eval_transform,
-            target_sr=self.target_sr,
-            silence_policy=self.silence_policy,
-            fixed_length=self.fixed_length,
-        )
+        return _KS1Dataset(self.dataset, "train", self.eval_transform,
+                           self.fallback_ffmpeg, self.target_sr, self.fixed_length)
 
     @property
     def test_dataset(self):
-        return _KS1Dataset(
-            dataset=self.dataset,
-            split="test",
-            transform=self.eval_transform,
-            target_sr=self.target_sr,
-            silence_policy=self.silence_policy,
-            fixed_length=self.fixed_length,
-        )
-
+        return _KS1Dataset(self.dataset, "test", self.eval_transform,
+                           self.fallback_ffmpeg, self.target_sr, self.fixed_length)
 
 class _KS1Dataset(Dataset):
-    """
-    Internal KS1 wrapper using torchaudio only (no libsndfile dependency).
-    - Single index → single decode
-    - Works with HF Audio decode=True/False (prefers 'path'; falls back to provided array / TorchCodec)
-    - Background noise handled by fast 1s segment reads
-    """
-
-    def __init__(self, dataset, split: str, transform, target_sr: int, silence_policy: str, fixed_length: bool):
+    """Internal KS1 wrapper (soundfile fallback + TorchCodec path)."""
+    def __init__(self, dataset, split: str, transform, fallback_ffmpeg: bool,
+                 target_sr: int, fixed_length: bool):
         self.dataset = dataset[split]
         self.split = split
         self.transform = transform
+        self.fallback_ffmpeg = fallback_ffmpeg
         self.target_sr = target_sr
-        self.silence_policy = silence_policy
         self.fixed_length = fixed_length
         self._label_names = self.dataset.features["label"].names
         self._kw_to_id = {w: i for i, w in enumerate(KEYWORDS)}
         self._silence_id = 10
         self._unknown_id = 11
+        self._one_sec = target_sr
 
     def __len__(self):
         return len(self.dataset)
 
-    def _to_fixed_length(self, wav: np.ndarray) -> np.ndarray:
-        L = self.target_sr
-        T = len(wav)
-        if T == L:
-            return wav
-        if T > L:
-            return wav[:L]
-        out = np.zeros(L, dtype=np.float32)
-        out[:T] = wav
-        return out
-
     def __getitem__(self, idx):
         ex = self.dataset[idx]  # single access
-        audio = ex["audio"]
-        y_int = int(ex["label"])
-        label_str = self._label_names[y_int]
+        audio_data = ex["audio"]
+        y_idx = int(ex["label"])
+        label_str = self._label_names[y_idx]
 
-        # Try to recover a filesystem path (best for speed); else use array
-        path, arr, sr = None, None, self.target_sr
-        if isinstance(audio, dict):
-            path = audio.get("path", None)
-            arr = audio.get("array", None)
-            sr = audio.get("sampling_rate", self.target_sr)
-        else:
-            # Some HF Audio objects expose mapping-like path; ignore if not available
-            try:
-                path = audio["path"]  # type: ignore[index]
-            except Exception:
-                path = None
+        # detect silence/background by label or path hint
+        path_hint = None
+        if isinstance(audio_data, dict):
+            path_hint = audio_data.get("path", None)
+        is_noise = (label_str.lower() in {"_silence_", "silence"}) or \
+                   (isinstance(path_hint, str) and "_background_noise_" in path_hint)
 
-        # Detect background noise
-        is_noise = (path is not None and "_background_noise_" in path) or (label_str in {"_silence_", "silence"})
-
-        # Train = random slice; Val/Test = deterministic slice (start=0)
         deterministic = (self.split != "train")
 
-        # Read audio
-        if is_noise:
-            if self.silence_policy == "skip":
-                wav = np.zeros(self.target_sr, dtype=np.float32)
+        # --- decode ---
+        if self.fallback_ffmpeg:
+            if isinstance(audio_data, dict) and "array" in audio_data:
+                arr = np.asarray(audio_data["array"])
+                sr = int(audio_data.get("sampling_rate", self.target_sr))
+                wav = _mono_np(arr)
+                wav = _resample_np(wav, sr, self.target_sr)
+                # slice if noise
+                if is_noise and len(wav) > self._one_sec:
+                    start = 0 if deterministic else np.random.randint(0, len(wav) - self._one_sec + 1)
+                    wav = wav[start:start + self._one_sec]
             else:
-                if path is not None:
-                    wav = _load_segment_1s_torchaudio(path, self.target_sr, deterministic)
-                elif arr is not None:
-                    wav = _ensure_from_array(np.asarray(arr), sr, self.target_sr)
-                    if len(wav) > self.target_sr:
-                        start = 0 if deterministic else np.random.randint(0, len(wav) - self.target_sr + 1)
-                        wav = wav[start : start + self.target_sr]
-                else:
-                    # Last resort: try TorchCodec-style object
-                    try:
-                        data = audio.get_all_samples().data  # [C, T] or [T]
-                        sr_tc = getattr(audio, "sampling_rate", self.target_sr)
-                        if data.ndim == 2:
-                            data = data.mean(dim=0)
-                        wave = data.to(torch.float32)
-                        wave = _resample_if_needed(wave, sr_tc, self.target_sr)
-                        wav = _to_float32_np(wave)
-                        if len(wav) > self.target_sr:
-                            start = 0 if deterministic else np.random.randint(0, len(wav) - self.target_sr + 1)
-                            wav = wav[start : start + self.target_sr]
-                    except Exception:
-                        wav = np.zeros(self.target_sr, dtype=np.float32)
+                # TorchCodec-like object → read via soundfile (bytes first, then path)
+                wav = _read_sf_bytes_or_path(audio_data, self.target_sr, is_noise,
+                                             self._one_sec, deterministic)
         else:
-            if path is not None:
-                wav = _load_full_torchaudio(path, self.target_sr)
-            elif arr is not None:
-                wav = _ensure_from_array(np.asarray(arr), sr, self.target_sr)
-            else:
-                # TorchCodec fallback
-                data = audio.get_all_samples().data
-                sr_tc = getattr(audio, "sampling_rate", self.target_sr)
-                if data.ndim == 2:
-                    data = data.mean(dim=0)
-                wave = data.to(torch.float32)
-                wave = _resample_if_needed(wave, sr_tc, self.target_sr)
-                wav = _to_float32_np(wave)
+            # TorchCodec fast path on workstation
+            data = audio_data.get_all_samples().data  # shape [C,T] or [T]
+            sr_tc = getattr(audio_data, "sampling_rate", self.target_sr)
+            if data.ndim == 2:
+                data = data.mean(dim=0)
+            wav = data.to(torch.float32).cpu().numpy()
+            if sr_tc != self.target_sr:
+                wav = _resample_np(wav, sr_tc, self.target_sr)
+            if is_noise and len(wav) > self._one_sec:
+                start = 0 if deterministic else np.random.randint(0, len(wav) - self._one_sec + 1)
+                wav = wav[start:start + self._one_sec]
 
         if self.fixed_length:
-            wav = self._to_fixed_length(wav)
+            wav = _to_fixed_length(wav, self._one_sec)
 
         x = torch.from_numpy(wav).unsqueeze(0)  # [1, T]
 
-        # KS1 mapping: keywords → 0..9, silence → 10, unknown → 11
+        # KS1 label mapping
         if is_noise:
             y = self._silence_id
         else:
