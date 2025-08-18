@@ -15,7 +15,7 @@ dataset="ks1"
 #backbones=("beats_base_iter3" "beats_base_iter3_plus" "asit_base")
 #backbones=("amae_base_plus" "eat_base_plus" "sslam_base_plus")
 #backbones=("amae_base_plus" "amae_base" "asit_base" "beats_base_iter3" "beats_base_iter3_plus" "eat_base" "eat_base_plus" "sslam_base" "sslam_base_plus")
-backbones=("eat_base")
+backbones=("eat_base_plus")
 #backbones=("amae_base_plus")
 # Get the backbone for this array task
 backbone=${backbones[$SLURM_ARRAY_TASK_ID]}
