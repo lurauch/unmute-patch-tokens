@@ -3,7 +3,7 @@
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=150GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-9
+#SBATCH --array=1-8
 #SBATCH --output=/dev/null
 #SBATCH --job-name=hpo_asit_base_fsd50k
 
@@ -12,15 +12,15 @@ backbone="asit_base"
 dataset="fsd50k"
 
 # Define the heads array
-heads=("prototypical_binarized" "prototypical_binarized_simple" "prototypical" "attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
+heads=("prototypical_binarized_simple" "prototypical" "attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
 # Get the head for this array task
 head=${heads[$SLURM_ARRAY_TASK_ID]}
 
 # Set dynamic log path
 job_name="hpo_${head}_${backbone}_${dataset}"
-log_path="/mnt/work/lrauch/protopaper/logs/hpo/fsd50k/${job_name}.log"
+log_path="/mnt/work/lrauch/protopaper/logs/hpo/${dataset}/${job_name}.log"
 
-mkdir -p "/mnt/work/lrauch/protopaper/logs/hpo/fsd50k"
+mkdir -p "/mnt/work/lrauch/protopaper/logs/hpo/${dataset}"
 
 # Redirect output to the dynamic log file
 exec > "$log_path" 2>&1
@@ -61,12 +61,9 @@ PY_ARGS=(
 )
 
 if [[ $head == *prototypical* ]]; then
-    PY_ARGS+=(head.num_prototypes=10)
+	PY_ARGS+=(head.num_prototypes=10)
 fi
 
 python optimize_hparams.py "${PY_ARGS[@]}"
 
 echo "Completed optimization for head: $head"
-
-
-

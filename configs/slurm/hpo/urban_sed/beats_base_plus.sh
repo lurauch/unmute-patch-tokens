@@ -3,7 +3,7 @@
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=150GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-9
+#SBATCH --array=1-8
 #SBATCH --output=/dev/null
 #SBATCH --job-name=hpo_beats_base_plus_urban_sed
 
@@ -12,7 +12,7 @@ backbone="amae_base_iter3_plus"
 dataset="urban_sed"
 
 # Define the heads array
-heads=("prototypical_binarized" "prototypical_binarized_simple" "prototypical" "attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
+heads=("prototypical_binarized_simple" "prototypical" "attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
 # Get the head for this array task
 head=${heads[$SLURM_ARRAY_TASK_ID]}
 
@@ -59,10 +59,6 @@ PY_ARGS=(
     trainer.logger=null
     optimization.reset_study=false
 )
-
-if [[ $head == *prototypical* ]]; then
-	PY_ARGS+=(head.num_prototypes=10)
-fi
 
 python optimize_hparams.py "${PY_ARGS[@]}"
 
