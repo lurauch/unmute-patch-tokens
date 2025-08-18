@@ -410,7 +410,7 @@ def build_audio_data(args):
         elif args.dataset.name == "esc50":
             data = ESC50(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg )
         elif args.dataset.name == "ks1":
-            dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, mono=True,decode=False))
+            dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate,decode=False))
             dataset.reset_format()
             data = KS1(
                 dataset, 
