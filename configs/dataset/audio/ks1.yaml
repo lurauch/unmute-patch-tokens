@@ -5,5 +5,7 @@ num_workers: 0
 feature_map: True
 load_ram: True
 columns: ["audio", "label"]
-hf_cache_path: null
-save_to_disk_path: null
+hf_name: google/speech_commands
+hf_cache_path: ${paths.hf_cache_path}/ks2
+save_to_disk_path: ${paths.hf_cache_path}/ks1/ks1_disk
+precache_path: ${paths.data_path}/precache/${.name}/${backbone.name}

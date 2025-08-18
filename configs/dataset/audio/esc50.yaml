@@ -7,5 +7,5 @@ load_ram: True
 columns: ["audio", "target"]
 hf_name: ashraq/esc50
 hf_cache_path: ${paths.hf_cache_path}/esc50
-save_to_disk_path: null
+save_to_disk_path: ${paths.hf_cache_path}/esc50/esc50_disk
 precache_path: ${paths.data_path}/precache/${.name}/${backbone.name}

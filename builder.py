@@ -10,7 +10,7 @@ from transformers import AutoModel
 from omegaconf import OmegaConf
 from torchmetrics import Accuracy, AveragePrecision, F1Score, Precision, Recall
 
-from datasets import ClassLabel, Sequence, load_dataset, Audio, load_from_disk
+from datasets import ClassLabel, Sequence, load_dataset, Audio, load_from_disk, DatasetDict
 
 from data.utils import FeatureDataset, DinoTransforms, EATTransforms, BEATsTransforms, ASiTTransforms
 
@@ -767,16 +767,11 @@ def build_esc50_data(args, transforms):
     # Split the dataset based on fold
     train_dataset = dataset["train"].filter(lambda x: x["fold"] != 5)
     test_dataset = dataset["train"].filter(lambda x: x["fold"] == 5)
-    
-    # Create a new dataset with train and test splits
-    split_dataset = {
+
+    ds_dict = DatasetDict({
         "train": train_dataset,
-        "test": test_dataset
-    }
-    from datasets import DatasetDict
-    dataset_dict = DatasetDict(split_dataset)
+        "test": test_dataset,
+    })
     
-    # Save to disk 
-    print(f"Saving ESC50 dataset to disk: {args.dataset.save_to_disk_path}")
-    dataset_dict.save_to_disk("/mnt/work/lrauch/protopaper/data/hf_cache/esc50/esc50_disk")
-    return ESC50(dataset_dict, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
+    #ds_dict.save_to_disk("/mnt/work/lrauch/protopaper/data/hf_cache/esc50/esc50_disk")
+    return ESC50(ds_dict, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
