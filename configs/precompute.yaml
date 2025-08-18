@@ -1,6 +1,6 @@
 defaults:
-  - backbone: audio/sslam_base
-  - dataset: audio/urban_sed
+  - backbone: audio/eat_base
+  - dataset: audio/esc50
   - paths: workstation
   - _self_
 

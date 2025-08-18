@@ -6,7 +6,7 @@ import os
 import soundfile as sf
 from torch.utils.data import Dataset
 from data.base import BaseData, BaseTransforms
-
+from data.utils import extract_waveform
 
 class KS2(BaseData):
     """KS2 dataset for audio classification"""
@@ -84,12 +84,24 @@ class _KS2Dataset(Dataset):
         return len(self.dataset)
     
     def __getitem__(self, idx):
-        input = self.dataset[idx]["audio"].get_all_samples().data #
-        y = self.dataset[idx]["label"]  # KS2 uses "label" for labels
+        audio_data = self.dataset[idx]["audio"]
+        
+        if self.fallback_ffmpeg:
+            # On cluster: HF falls back to older format when TorchCodec fails
+            # Returns dict: {"array": waveform_data, "sampling_rate": sr}
+            if isinstance(audio_data, dict) and "array" in audio_data:
+                input = audio_data["array"]
+            else:
+                # If still returns TorchCodec object, extract manually
+                input = extract_waveform(audio_data)
+        else:
+            # On workstation: HF uses TorchCodec successfully
+            input = audio_data.get_all_samples().data #shape: 1,16_000
+        
+        y = self.dataset[idx]["label"]
 
         if y.dim() > 1:
             y = y.squeeze()
-   
 
         if self.transform is not None: 
             input = self.transform(input)

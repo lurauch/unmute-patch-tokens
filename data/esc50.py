@@ -6,7 +6,7 @@ import os
 import soundfile as sf
 from torch.utils.data import Dataset
 from data.base import BaseData, BaseTransforms
-
+from data.utils import extract_waveform
 
 class ESC50(BaseData):
     """ESC50 dataset for audio classification"""
@@ -78,29 +78,30 @@ class _ESC50Dataset(Dataset):
         self.split = split
         self.transform = transform
         self.fallback_ffmpeg = fallback_ffmpeg
-        
-        # If dataset is already split (has train/test keys), use the appropriate split
-        if isinstance(dataset, dict) and split in dataset:
-            self.dataset = dataset[split]
-        else:
-            # Legacy: Load the dataset and filter based on fold for test split
-            if split == "test":
-                # Filter for fold == 5 for test dataset
-                self.dataset = dataset["train"].filter(lambda x: x["fold"] == 5)
-            else:
-                # For train split, use everything except fold == 5
-                self.dataset = dataset["train"].filter(lambda x: x["fold"] != 5)
-        
+
+        self.dataset = dataset[split]
     def __len__(self):
         return len(self.dataset)
-    
+
     def __getitem__(self, idx):
-        input = self.dataset[idx]["audio"].get_all_samples().data #hf 4.0.0
-        y = self.dataset[idx]["target"]  # ESC50 uses "target" for labels
+        audio_data = self.dataset[idx]["audio"]
+        
+        if self.fallback_ffmpeg:
+            # On cluster: HF falls back to older format when TorchCodec fails
+            # Returns dict: {"array": waveform_data, "sampling_rate": sr}
+            if isinstance(audio_data, dict) and "array" in audio_data:
+                input = audio_data["array"]
+            else:
+                # If still returns TorchCodec object, extract manually
+                input = extract_waveform(audio_data)
+        else:
+            # On workstation: HF uses TorchCodec successfully
+            input = audio_data.get_all_samples().data #shape: 1,16_000
+        
+        y = self.dataset[idx]["target"]
 
         if y.dim() > 1:
             y = y.squeeze()
-   
 
         if self.transform is not None: 
             input = self.transform(input)
