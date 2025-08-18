@@ -37,7 +37,8 @@ class KS2(BaseData):
         return _KS2Dataset(
             dataset=self.dataset,
             split="train",
-            transform=self.train_transform
+            transform=self.train_transform,
+            fallback_ffmpeg=self.fallback_ffmpeg
         )
     
     @property
@@ -56,7 +57,8 @@ class KS2(BaseData):
         return _KS2Dataset(
             dataset=self.dataset,
             split="train",
-            transform=self.eval_transform
+            transform=self.eval_transform,
+            fallback_ffmpeg=self.fallback_ffmpeg
         )
 
     @property
@@ -64,16 +66,18 @@ class KS2(BaseData):
         return _KS2Dataset(
             dataset=self.dataset,
             split="test",
-            transform=self.eval_transform
+            transform=self.eval_transform,
+            fallback_ffmpeg=self.fallback_ffmpeg
         )
 
 
 class _KS2Dataset(Dataset):
     """Internal ESC50 dataset wrapper"""
     
-    def __init__(self, dataset, split: str = "train", transform=None):
+    def __init__(self, dataset, split: str = "train", transform=None, fallback_ffmpeg: bool = False):
         self.split = split
         self.transform = transform
+        self.fallback_ffmpeg = fallback_ffmpeg
         self.dataset = dataset[split]
         
     def __len__(self):
