@@ -759,7 +759,7 @@ def build_fsd50k_data(args, transforms):
 
 def build_esc50_data(args, transforms):
     """Build ESC50 dataset from HuggingFace with proper train/test split."""
-    dataset = load_dataset("ashraq/esc50", cache_dir=args.dataset.hf_cache_path)
+    dataset = load_dataset(args.dataset.hf_name, cache_dir=args.dataset.hf_cache_path)
     dataset.set_format("torch", columns=args.dataset.columns, output_all_columns=False)
     dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, decode=True))
     
@@ -772,12 +772,11 @@ def build_esc50_data(args, transforms):
         "train": train_dataset,
         "test": test_dataset
     }
+    dataset_dict = DatasetDict(split_dataset)
     
-    # Save to disk if path is provided
-    if hasattr(args.dataset, 'save_to_disk_path') and args.dataset.save_to_disk_path is not None:
-        print(f"Saving ESC50 dataset to disk: {args.dataset.save_to_disk_path}")
-        from datasets import DatasetDict
-        dataset_dict = DatasetDict(split_dataset)
-        dataset_dict.save_to_disk(args.dataset.save_to_disk_path)
+    # Save to disk 
+    print(f"Saving ESC50 dataset to disk: {args.dataset.save_to_disk_path}")
+    from datasets import DatasetDict
+    dataset_dict.save_to_disk("/mnt/work/lrauch/protopaper/data/hf_cache/esc50/esc50_disk")
     
-    return ESC50(split_dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
+    return ESC50(dataset_dict, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
