@@ -772,11 +772,10 @@ def build_esc50_data(args, transforms):
         "train": train_dataset,
         "test": test_dataset
     }
+    from datasets import DatasetDict
     dataset_dict = DatasetDict(split_dataset)
     
     # Save to disk 
     print(f"Saving ESC50 dataset to disk: {args.dataset.save_to_disk_path}")
-    from datasets import DatasetDict
     dataset_dict.save_to_disk("/mnt/work/lrauch/protopaper/data/hf_cache/esc50/esc50_disk")
-    
     return ESC50(dataset_dict, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
