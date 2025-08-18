@@ -84,8 +84,9 @@ class _KS2Dataset(Dataset):
         return len(self.dataset)
     
     def __getitem__(self, idx):
-        audio_data = self.dataset[idx]["audio"]
-        
+        example = self.dataset[idx]
+        audio_data = example["audio"]
+
         if self.fallback_ffmpeg:
             # On cluster: HF falls back to older format when TorchCodec fails
             # Returns dict: {"array": waveform_data, "sampling_rate": sr}
@@ -98,7 +99,7 @@ class _KS2Dataset(Dataset):
             # On workstation: HF uses TorchCodec successfully
             input = audio_data.get_all_samples().data #shape: 1,16_000
         
-        y = self.dataset[idx]["label"]
+        y = example["label"]
 
         if y.dim() > 1:
             y = y.squeeze()
