@@ -760,7 +760,8 @@ def build_fsd50k_data(args, transforms):
 def build_esc50_data(args, transforms):
     """Build ESC50 dataset from HuggingFace with proper train/test split."""
     dataset = load_dataset(args.dataset.hf_name, cache_dir=args.dataset.hf_cache_path)
-    dataset.set_format("torch", columns=args.dataset.columns, output_all_columns=False)
+    columns = list(args.dataset.columns) if args.dataset.columns else ["audio", "target"]
+    dataset.set_format("torch", columns=columns, output_all_columns=False)
     dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, decode=True))
     
     # Split the dataset based on fold
