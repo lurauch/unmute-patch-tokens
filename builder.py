@@ -410,10 +410,7 @@ def build_audio_data(args):
         elif args.dataset.name == "esc50":
             data = ESC50(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg )
         elif args.dataset.name == "ks1":
-            data = KS1(
-                dataset, 
-                transforms=transforms, 
-                fallback_ffmpeg=args.paths.fallback_ffmpeg)
+            data = KS1(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
         elif args.dataset.name == "ks2":
             data = KS2(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
         else:
