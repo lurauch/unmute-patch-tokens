@@ -15,8 +15,10 @@ class KS2(BaseData):
                  dataset,
                  transforms: BaseTransforms = None,
                  val_split: float = 0.0,
-                 seed: int = None) -> None:
+                 seed: int = None,
+                 fallback_ffmpeg: bool = False) -> None:
         self.dataset = dataset
+        self.fallback_ffmpeg = fallback_ffmpeg
         self.transforms = transforms if transforms is not None else None
         self.train_transform = self.transforms.train_transform if self.transforms else None
         self.eval_transform = self.transforms.eval_transform if self.transforms else None
