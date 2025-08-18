@@ -2,7 +2,6 @@
 #SBATCH --partition=main
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=200G
-#SBATCH --gres=gpu:0
 #SBATCH --array=1-4
 #SBATCH --output=/dev/null
 #SBATCH --job-name=precompute_ks1
