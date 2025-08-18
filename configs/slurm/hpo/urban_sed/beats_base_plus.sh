@@ -3,25 +3,24 @@
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=150GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-8 #WRONG!!
+#SBATCH --array=1-9
 #SBATCH --output=/dev/null
 #SBATCH --job-name=hpo_beats_base_plus_urban_sed
 
 # Define variables for dynamic naming
-backbone="beats_base_iter3_plus"
+backbone="amae_base_iter3_plus"
 dataset="urban_sed"
 
 # Define the heads array
 heads=("prototypical_binarized" "prototypical_binarized_simple" "prototypical" "attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
-
 # Get the head for this array task
 head=${heads[$SLURM_ARRAY_TASK_ID]}
 
 # Set dynamic log path
 job_name="hpo_${head}_${backbone}_${dataset}"
-log_path="/mnt/work/lrauch/protopaper/logs/hpo/${job_name}.log"
+log_path="/mnt/work/lrauch/protopaper/logs/hpo/${dataset}/${job_name}.log"
 
-mkdir -p "/mnt/work/lrauch/protopaper/logs/hpo"
+mkdir -p "/mnt/work/lrauch/protopaper/logs/hpo/${dataset}"
 
 # Redirect output to the dynamic log file
 exec > "$log_path" 2>&1
@@ -35,11 +34,10 @@ source ~/.zshrc
 conda activate probing
 cd /mnt/home/lrauch/projects/prototypical
 
-# Set optimization config based on head type
-if [[ "$head" == "prototypical" || "$head" == "prototypical_binarized" ]]; then #WRONG HERE WITH SIMPLE!!
-    optimization_config="slurm_twoway_sobol_prot"
+if [[ $head == *prototypical* ]]; then
+	optimization_config="slurm_twoway_sobol_prot"
 else
-    optimization_config="slurm_twoway_sobol"
+	optimization_config="slurm_twoway_sobol"
 fi
 
 echo "Running optimization for head: $head (array task $SLURM_ARRAY_TASK_ID)"
@@ -50,15 +48,24 @@ echo "Job name: $job_name"
 echo "Log path: $log_path"
 echo "=========================================="
 
-python optimize_hparams.py \
-    paths=cluster \
-    head=$head \
-    dataset=audio/$dataset \
-    backbone=audio/$backbone \
-    optimization=$optimization_config \
-    mlflow_uri=sqlite:////mnt/work/lrauch/protopaper/exps.db \
-    trainer.accelerator=gpu \
-    optimization.reset_study=false \
+PY_ARGS=(
+    paths=cluster
+    head=$head
+    dataset=audio/$dataset
+    backbone=audio/$backbone
+    optimization=$optimization_config
+    mlflow_uri=sqlite:////mnt/work/lrauch/protopaper/exps.db
+    trainer.accelerator=gpu
     trainer.logger=null
+    optimization.reset_study=false
+)
+
+if [[ $head == *prototypical* ]]; then
+	PY_ARGS+=(head.num_prototypes=10)
+fi
+
+python optimize_hparams.py "${PY_ARGS[@]}"
 
 echo "Completed optimization for head: $head"
+
+
