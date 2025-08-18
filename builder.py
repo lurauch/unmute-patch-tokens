@@ -411,7 +411,7 @@ def build_audio_data(args):
             data = ESC50(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg )
         elif args.dataset.name == "ks1":
             dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, mono=True,decode=False))
-            dataset = dataset.reset_format()
+            dataset.reset_format()
             data = KS1(
                 dataset, 
                 transforms=transforms, 
@@ -423,7 +423,6 @@ def build_audio_data(args):
         else:
             raise NotImplementedError(f"Dataset {args.dataset.name} not implemented")
         
-    
     else:
         if args.dataset.name == "as-20k":
             data = build_as20k_data(args, transforms)
