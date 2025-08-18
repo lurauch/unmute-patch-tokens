@@ -5,6 +5,7 @@
 #SBATCH --array=1-4
 #SBATCH --output=/dev/null
 #SBATCH --job-name=precompute_ks1
+#SBATCH --exclude=gpu-l40s-1
 
 # Define variables for dynamic naming
 dataset="ks1"
