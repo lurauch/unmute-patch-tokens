@@ -39,6 +39,17 @@ class ESC50(BaseData):
         )
 
     @property
+    def valid_dataset(self):
+        if "validation" not in self.dataset.keys():
+            return None
+        return _ESC50Dataset(
+            dataset=self.dataset,
+            split="validation",
+            transform=self.eval_transform,
+            fallback_ffmpeg=self.fallback_ffmpeg
+        )
+
+    @property
     def train_dataset_eval_transforms(self):
         return _ESC50Dataset(
             dataset=self.dataset,
