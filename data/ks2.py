@@ -6,7 +6,7 @@ import numpy as np
 import io
 import os
 import soundfile as sf
-
+from datasets import ClassLabel  # NEW
 
 # ----------------- helpers -----------------
 
@@ -99,24 +99,62 @@ class KS2(BaseData):
         fallback_ffmpeg: bool = False,
         target_sr: int = 16000,
         duration_s: float = 1.0,
+        remove_silence: bool = True,   # NEW: SPC-2 default
+        num_proc: int = None,          # NEW: parallel HF map/filter
     ) -> None:
-        self.dataset = dataset
+        # make a shallow copy so we can replace splits
+        self.dataset = dict(dataset)
         self.fallback_ffmpeg = fallback_ffmpeg
         self.transforms = transforms if transforms is not None else None
         self.train_transform = self.transforms.train_transform if self.transforms else None
         self.eval_transform = self.transforms.eval_transform if self.transforms else None
         self.target_sr = int(target_sr)
         self.duration_s = float(duration_s)
-        super().__init__(dataset, val_split, seed)
+        self._remove_silence = bool(remove_silence)
+        self._num_proc = num_proc or max(1, (os.cpu_count() or 1) // 2)
+
+        # Drop _silence_ and densify labels to 0..34 (SPC-2) BEFORE feature extraction
+        if self._remove_silence:
+            self._drop_silence_and_densify()
+
+        # IMPORTANT: pass the (possibly modified) dataset to BaseData
+        super().__init__(self.dataset, val_split, seed)
+
+    def _drop_silence_and_densify(self):
+        # Use label schema from the train split
+        label_feat = self.dataset["train"].features["label"]
+        if not hasattr(label_feat, "names"):
+            return
+        names = list(label_feat.names)
+        if "_silence_" not in names:
+            return
+
+        sil_id = names.index("_silence_")
+        kept_names = [n for n in names if n != "_silence_"]
+        new_feat = ClassLabel(names=kept_names)
+        name2new = {n: i for i, n in enumerate(kept_names)}
+
+        def not_sil(ex):
+            return ex["label"] != sil_id
+
+        def densify(ex):
+            old_name = names[ex["label"]]
+            return {"label": name2new[old_name]}
+
+        for split in list(self.dataset.keys()):
+            d = self.dataset[split]
+            d = d.filter(not_sil, num_proc=self._num_proc, desc=f"drop _silence_ ({split})")
+            d = d.map(densify, num_proc=self._num_proc, desc=f"densify labels ({split})")
+            d = d.cast_column("label", new_feat)
+            self.dataset[split] = d
 
     @property
     def num_classes(self):
-        # Prefer ClassLabel if present; otherwise try to infer length of set of labels
+        # Prefer ClassLabel if present; otherwise infer
         if "label" in self.dataset["train"].features and hasattr(
             self.dataset["train"].features["label"], "names"
         ):
             return len(self.dataset["train"].features["label"].names)
-        # Fallback (rare): infer from split
         return int(max(self.dataset["train"]["label"])) + 1
 
     def download_datasets(self):
