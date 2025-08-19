@@ -1,4 +1,4 @@
-trainer:
+trainer: # does not overwrite main trainer
   max_epochs: 30
   enable_checkpointing: false
   logger: null

@@ -1,4 +1,6 @@
-data_path: /home/datasets
-model_path: /home/datasets/models
-hf_cache_path: /home/datasets/hf_cache
+base: /home/datasets
+data_path: ${.base}/data
+model_path: ${.base}/models
+hf_cache_path: ${.base}/hf_cache
+results_path: ${.base}/results_protopaper
 fallback_ffmpeg: false

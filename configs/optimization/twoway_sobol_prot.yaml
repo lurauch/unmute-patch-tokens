@@ -1,23 +1,35 @@
-trainer:
+trainer: # not necessary
   max_epochs: 30
   enable_checkpointing: false
-  logger: mlflow
+  logger: null
   num_sanity_val_steps: 0
 
-n_trials: 50
-exploration_ratio: 0.4
+storage_backend: journal #sqlite, postgress, journal
+
+#journal
+journal_dir: ${paths.base}/optuna_journals
+
+#sqlite
+storage_path: null
+
+#postgress
+dfb_uri: null
+
+reset_study: false
 load_if_exists: false
+n_trials: 50
+exploration_ratio: 0.50
 timeout: null
-results_dir: results_optimization
-storage_path: optuna_experiments.db
-study_name: sobol2way_${dataset.name}_${backbone.name}_${head.name}
-experiment_name: hpo_${dataset.name}_${backbone.name}
+
+results_dir: ${paths.results_path}/results_optimization
+study_name: probing_hpo_${dataset.name}_${backbone.name}_${head.name}
+experiment_name: HPO_${dataset.name}_${backbone.name}
+
 
 search_space:
   optimizer:
-    lr: [1e-3, 1e-2]
-    weight_decay: [1e-5, 1e-3]
-
+    lr: [2e-3, 8e-2]
+    weight_decay: [1e-5, 5e-4]
 
 reeval_topk: 3
 reeval_seeds: [0,1,2]

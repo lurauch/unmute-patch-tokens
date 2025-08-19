@@ -1,7 +1,7 @@
 defaults: 
   - head: attentive
-  - backbone: audio/asit_base
-  - dataset: audio/urban_sed
+  - backbone: audio/eat_base
+  - dataset: audio/esc50
   - optimization: null
   - experiment: null
   - paths: workstation

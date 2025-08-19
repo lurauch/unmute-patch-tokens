@@ -19,6 +19,8 @@ import mlflow
 import lightning as L
 from lightning import seed_everything
 from lightning.pytorch.callbacks import RichProgressBar
+from lightning.pytorch.callbacks import EarlyStopping
+
 
 from util import HybridSampler
 
@@ -57,8 +59,17 @@ def objective(trial, base_cfg, experiment_name):
             cfg, trial, experiment_name, enable_pruning=True, run_name=run_name
         )
         return val_metric
+    
+    except optuna.TrialPruned:
+        print(f"Trial {trial.number} pruned")
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+        raise
+
     except Exception as e:
         print(f"Trial {trial.number} failed: {e}")
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
         # Mark as pruned so study continues smoothly
         raise optuna.TrialPruned()
 
@@ -90,9 +101,9 @@ def train_and_evaluate(cfg, trial, experiment_name, *, enable_pruning=True, run_
     if cfg.dataset.name in ["as-20k", "fsd50k", "desed", "urban-sed", "spass", "coco14", "voc2007", "coco17", "ade20k"]:
         metric_name = "val_map"  # multilabel
     else:
-        metric_name = "val_acc"  # multiclass
+        metric_name = "val_multiclassaccuracy"  # multiclass
 
-    logger = None
+    logger = False
     if cfg.trainer.logger == "mlflow":
         from lightning.pytorch.loggers import MLFlowLogger
         logger = MLFlowLogger(
@@ -108,8 +119,9 @@ def train_and_evaluate(cfg, trial, experiment_name, *, enable_pruning=True, run_
             "total_params": sum(p.numel() for p in model.parameters())
         })
         model.save_hyperparameters(hparams)
+    else:
+        print("No logger")
 
-    from lightning.pytorch.callbacks import EarlyStopping
     callbacks = [EarlyStopping(monitor=metric_name, mode="max", patience=10)]
 
     if enable_pruning:
@@ -128,19 +140,24 @@ def train_and_evaluate(cfg, trial, experiment_name, *, enable_pruning=True, run_
         check_val_every_n_epoch=1,
         num_sanity_val_steps=cfg.trainer.num_sanity_val_steps,
     )
+    try:
+        trainer.fit(
+            model,
+            train_dataloaders=datamodule.train_dataloader(),
+            val_dataloaders=datamodule.val_dataloader()
+        )
 
-    trainer.fit(
-        model,
-        train_dataloaders=datamodule.train_dataloader(),
-        val_dataloaders=datamodule.val_dataloader()
-    )
+        val_metric = trainer.callback_metrics.get(metric_name)
+        if val_metric is None:
+            print(f"Warning: {metric_name} not found in callback_metrics. Available metrics: {list(trainer.callback_metrics.keys())}")
+            val_metric = 0.0
 
-    val_metric = trainer.callback_metrics.get(metric_name)
-    if val_metric is None:
-        print(f"Warning: {metric_name} not found in callback_metrics. Available metrics: {list(trainer.callback_metrics.keys())}")
-        val_metric = 0.0
-
-    return trainer, float(val_metric)
+        return trainer, float(val_metric)
+    
+    finally:
+        del trainer, model, datamodule
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
 
 
 # -----------------------------

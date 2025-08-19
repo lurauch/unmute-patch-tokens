@@ -287,7 +287,7 @@ def build_dataset(args):
             load_ram=args.dataset.load_ram,
         )
         
-        num_classes = len(train_ds.labels[0]) if len(train_ds.labels[0].shape) > 0 else max(train_ds.labels) + 1
+        num_classes = len(train_ds.labels[0]) if len(train_ds.labels[0].shape) > 0 else int(max(train_ds.labels)) + 1
 
         return train_ds, test_ds, num_classes
 
