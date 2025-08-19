@@ -2,7 +2,7 @@
 #SBATCH --partition=main
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=200G
-#SBATCH --array=1-5
+#SBATCH --array=1-1
 #SBATCH --output=/dev/null
 #SBATCH --job-name=precompute_ks2
 #SBATCH --exclude=gpu-l40s-1
