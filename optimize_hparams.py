@@ -136,7 +136,7 @@ def train_and_evaluate(cfg, trial, experiment_name, *, enable_pruning=True, run_
         logger=logger,
         enable_checkpointing=cfg.trainer.enable_checkpointing,
         callbacks=callbacks,
-        enable_progress_bar=True,
+        enable_progress_bar=False,
         check_val_every_n_epoch=1,
         num_sanity_val_steps=cfg.trainer.num_sanity_val_steps,
     )

@@ -149,6 +149,9 @@ class FeatureClassifier(L.LightningModule, ABC):
                 metric_name = "val_metric"
                 
             self.log(metric_name, metric_value, on_step=False, on_epoch=True, prog_bar=True)
+
+            if not self.trainer.enable_progress_bar:
+                self.print(f"epoch={self.current_epoch} {metric_name}={float(metric_value):.4f}")
             
             # Reset metric for next epoch
             self.val_metrics.reset()
