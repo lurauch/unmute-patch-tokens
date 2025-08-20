@@ -1,5 +1,5 @@
 base: /home/datasets
-data_path: ${.base}/data
+data_path: ${.base}
 model_path: ${.base}/models
 hf_cache_path: ${.base}/hf_cache
 results_path: ${.base}/results_protopaper

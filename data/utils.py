@@ -597,3 +597,76 @@ def extract_waveform(audio_obj):
     
     return waveform.unsqueeze(0) #before: [16_000]
 
+import numpy as np
+import soundfile as sf
+import torch
+
+def extract_birdset(filepath: str,
+                    target_sr: int = 16000,
+                    mode: str = "train",
+                    window_s: float = 5.0,
+                    event=None) -> torch.Tensor:
+    """
+    Load audio using soundfile from an absolute filepath.
+
+    - mode == 'train' and event == (start, end): returns a 5s (configurable) window centered on the event.
+    - mode == 'train' and no event: returns the first window_s seconds (padded if shorter).
+    - mode in {'val', 'test'}: returns full clip.
+    Returns a float tensor of shape [1, T] at target_sr.
+    """
+    def _resample_linear(x: np.ndarray, sr_in: int, sr_out: int) -> np.ndarray:
+        if sr_in == sr_out:
+            return x.astype(np.float32, copy=False)
+        n_out = int(round(len(x) * sr_out / sr_in))
+        xi = np.linspace(0, len(x), n_out, endpoint=False)
+        return np.interp(xi, np.arange(len(x)), x).astype(np.float32)
+
+    def _to_mono(wav: np.ndarray) -> np.ndarray:
+        if wav.ndim == 2:
+            return wav.mean(axis=1).astype(np.float32, copy=False)
+        return wav.astype(np.float32, copy=False)
+
+    if mode == "train":
+        with sf.SoundFile(filepath) as f:
+            orig_sr = f.samplerate
+            n_frames = len(f)
+            total_s = n_frames / float(orig_sr)
+
+            dur = float(window_s)
+            if event is not None and len(event) == 2:
+                s, e = float(event[0]), float(event[1])
+                mid = 0.5 * (s + e)
+                start_s = max(0.0, mid - 0.5 * dur)
+            else:
+                start_s = 0.0
+
+            if start_s + dur > total_s:
+                start_s = max(0.0, total_s - dur)
+
+            start_frame = int(round(start_s * orig_sr))
+            frames = int(round(dur * orig_sr))
+            f.seek(start_frame)
+            wav = f.read(frames, dtype="float32", always_2d=False)
+
+        wav = _to_mono(wav)
+        if orig_sr != target_sr:
+            wav = _resample_linear(wav, orig_sr, target_sr)
+
+        target_frames = int(round(window_s * target_sr))
+        if len(wav) > target_frames:
+            wav = wav[:target_frames]
+        elif len(wav) < target_frames:
+            wav = np.pad(wav, (0, target_frames - len(wav)), mode="constant")
+
+        return torch.from_numpy(wav).float().unsqueeze(0)
+
+    # val/test: full clip
+    with sf.SoundFile(filepath) as f:
+        orig_sr = f.samplerate
+        wav = f.read(dtype="float32", always_2d=False)
+
+    wav = _to_mono(wav)
+    if orig_sr != target_sr:
+        wav = _resample_linear(wav, orig_sr, target_sr)
+
+    return torch.from_numpy(wav).float().unsqueeze(0)

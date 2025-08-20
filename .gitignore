@@ -9,3 +9,4 @@ test.py
 proto_w.py
 /lightning_logs/
 *.json
+*.wav

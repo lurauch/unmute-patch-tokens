@@ -98,7 +98,7 @@ def train_and_evaluate(cfg, trial, experiment_name, *, enable_pruning=True, run_
     model = build_model(cfg, feature_dim, num_classes)
 
     # Metric
-    if cfg.dataset.name in ["as-20k", "fsd50k", "desed", "urban-sed", "spass", "coco14", "voc2007", "coco17", "ade20k"]:
+    if cfg.dataset.name in ["as-20k", "fsd50k", "desed", "urban-sed", "spass", "coco14", "voc2007", "coco17", "ade20k", "hsn"]:
         metric_name = "val_map"  # multilabel
     else:
         metric_name = "val_multiclassaccuracy"  # multiclass
@@ -136,7 +136,8 @@ def train_and_evaluate(cfg, trial, experiment_name, *, enable_pruning=True, run_
         logger=logger,
         enable_checkpointing=cfg.trainer.enable_checkpointing,
         callbacks=callbacks,
-        enable_progress_bar=False,
+        enable_progress_bar=cfg.trainer.enable_progress_bar,
+        #progress_bar_refresh_rate=10,
         check_val_every_n_epoch=1,
         num_sanity_val_steps=cfg.trainer.num_sanity_val_steps,
     )
@@ -271,7 +272,7 @@ def optimize(cfg):
     )
 
     pruner = SuccessiveHalvingPruner(
-        min_resource=10,
+        min_resource=15,
         reduction_factor=5,
         min_early_stopping_rate=0
     )

@@ -1,7 +1,7 @@
 defaults: 
   - head: attentive
-  - backbone: audio/eat_base
-  - dataset: audio/esc50
+  - backbone: audio/eat_base_plus
+  - dataset: audio/hsn
   - optimization: null
   - experiment: null
   - paths: workstation
@@ -36,6 +36,7 @@ trainer:
   enable_checkpointing: False
   sanity_check: False
   num_sanity_val_steps: 0
+  enable_progress_bar: True
 
 datamodule: 
   train_batch_size: 128

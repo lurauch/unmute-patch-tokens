@@ -29,6 +29,7 @@ from data.spass import SPASS
 from data.esc50 import ESC50
 from data.ks1 import KS1
 from data.ks2 import KS2
+from data.hsn import HSN
 from data.tiny_imagenet import TinyImageNet
 
 from heads.linear import Linear
@@ -44,7 +45,7 @@ image_multiclass_datasets = ['cifar10','dopanim', 'dtd', 'tiny_imagenet']
 image_multilabel_datasets = ['coco14', 'voc2007', "coco17", "ade20k"]
 
 audio_multiclass_datasets = ["esc50", "ks1", "ks2"]
-audio_multilabel_datasets = ["as-20k", "fsd50k", "desed", "urban-sed", "spass"]
+audio_multilabel_datasets = ["as-20k", "fsd50k", "desed", "urban-sed", "spass", "hsn"]
 
 audio_models = ["eat", "sslam", "amae", "beats", "asit"]
 
@@ -413,6 +414,10 @@ def build_audio_data(args):
             data = KS1(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
         elif args.dataset.name == "ks2":
             data = KS2(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
+        elif args.dataset.name == "hsn":
+            dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, decode=False))
+            mix_aug = args.dataset.mix_augment if hasattr(args.dataset, 'mix_augment') else None
+            data = HSN(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg, mix_augment=mix_aug, replications=args.dataset.replications)
         else:
             raise NotImplementedError(f"Dataset {args.dataset.name} not implemented")
         
