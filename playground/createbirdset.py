@@ -3,7 +3,7 @@
 #SBATCH --output=birdset_64shot_%j.log
 #SBATCH --partition=main
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=8
+#SBATCH --cpus-per-task=16
 #SBATCH --mem=64G
 #SBATCH --gres=gpu:0
 
@@ -152,7 +152,7 @@ DATASETS = ["HSN", "NPB", "NESW", "PER", "POW", "SNE", "SSW", "UHH"]
 SHOT = 64
 SEED = 1
 
-HF_CACHE = "/mnt/work/bird2vec/birdset_hf_download"   # for load_dataset
+HF_CACHE = "/mnt/work/bird2vec/protopaper/birdset"   # for load_dataset
 SAVE_ROOT = "/mnt/work/lrauch/protopaper/data/hf_cache"
 
 os.makedirs(SAVE_ROOT, exist_ok=True)
@@ -162,7 +162,7 @@ for ds_name in DATASETS:
     ds = load_dataset(
         "DBD-research-group/BirdSet", 
         ds_name, 
-        num_proc=5, 
+        num_proc=10, 
         cache_dir=os.path.join(HF_CACHE, ds_name)
         ) 
 
