@@ -8,7 +8,7 @@
 #SBATCH --gres=gpu:0
 
 source /mnt/home/lrauch/.zshrc
-conda activate probing
+conda activate gadme_v1
 
 python -u - <<'PY'
 from datasets import DatasetDict, Dataset, load_dataset
@@ -148,42 +148,46 @@ def create_few_shot_subset(dataset: DatasetDict, few_shot: int=64,
     return out
 
 # ---------------- Driver ----------------
-DATASETS = ["HSN", "NPB", "NESW", "PER", "POW", "SNE", "SSW", "UHH"]
+DATASETS = ["NES", "PER", "POW", "SNE", "SSW", "UHH", "NBP"] # HSN
 SHOT = 64
 SEED = 1
 
-HF_CACHE = "/mnt/work/bird2vec/protopaper/birdset"   # for load_dataset
+HF_CACHE = "/mnt/work/lrauch/protopaper/data/hf_cache"   # for load_dataset
 SAVE_ROOT = "/mnt/work/lrauch/protopaper/data/hf_cache"
 
 os.makedirs(SAVE_ROOT, exist_ok=True)
 
 for ds_name in DATASETS:
     print(f"\n=== Processing dataset: {ds_name} ===")
-    ds = load_dataset(
-        "DBD-research-group/BirdSet", 
-        ds_name, 
-        num_proc=10, 
-        cache_dir=os.path.join(HF_CACHE, ds_name)
-        ) 
+    try:
+        ds = load_dataset(
+            "DBD-research-group/BirdSet", 
+            ds_name, 
+            num_proc=3, 
+            cache_dir=os.path.join(HF_CACHE, ds_name)
+            ) 
 
-    num_classes = ds["train"].features["ebird_code"].num_classes
-    print(f"{ds_name} has {num_classes} classes.")
+        num_classes = ds["train"].features["ebird_code"].num_classes
+        print(f"{ds_name} has {num_classes} classes.")
 
-    few_shot_ds = create_few_shot_subset(
-        ds,
-        few_shot=SHOT,
-        data_selection_condition=LenientCondition(),
-        fill_up=True,
-        random_seed=SEED
-    )
+        few_shot_ds = create_few_shot_subset(
+            ds,
+            few_shot=SHOT,
+            data_selection_condition=LenientCondition(),
+            fill_up=True,
+            random_seed=SEED
+        )
 
-    target_dir = os.path.join(SAVE_ROOT, ds_name, f"{ds_name}_disk_{SHOT}shot")
-    os.makedirs(os.path.dirname(target_dir), exist_ok=True)
-    if os.path.exists(target_dir):
-        print(f"Target exists, removing: {target_dir}")
-        shutil.rmtree(target_dir)
+        target_dir = os.path.join(SAVE_ROOT, ds_name, f"{ds_name}_disk_{SHOT}shot")
+        os.makedirs(os.path.dirname(target_dir), exist_ok=True)
+        if os.path.exists(target_dir):
+            print(f"Target exists, removing: {target_dir}")
+            shutil.rmtree(target_dir)
 
-    print(f"Saving to: {target_dir}")
-    few_shot_ds.save_to_disk(target_dir)
-    print(f"Saved {ds_name} to {target_dir}")
+        print(f"Saving to: {target_dir}")
+        few_shot_ds.save_to_disk(target_dir)
+        print(f"Saved {ds_name} to {target_dir}")
+    except Exception as e:
+        print(f"Error processing {ds_name}: {e}")
+        continue
 PY
