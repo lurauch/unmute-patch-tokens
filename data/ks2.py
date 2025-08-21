@@ -149,7 +149,7 @@ class KS2(BaseData):
             self.dataset[split] = d
 
     @property
-    def num_classes(self):
+    def num_classes(self): # should be 35
         # Prefer ClassLabel if present; otherwise infer
         if "label" in self.dataset["train"].features and hasattr(
             self.dataset["train"].features["label"], "names"

@@ -83,7 +83,7 @@ class KS1(BaseData):
         super().__init__(dataset, val_split, seed)
 
     @property
-    def num_classes(self):
+    def num_classes(self): # should be 12
         # Robust: read from features instead of hardcoding
         names = self.dataset["train"].features["label"].names
         return len(names)
