@@ -58,7 +58,7 @@ PY_ARGS=(
     trainer.accelerator=gpu
     trainer.enable_progress_bar=false
     trainer.logger=null
-    optimization.reset_study=false
+    optimization.reset_study=true
 )
 
 python optimize_hparams.py "${PY_ARGS[@]}"
