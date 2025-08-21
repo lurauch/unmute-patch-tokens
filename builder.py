@@ -779,3 +779,39 @@ def build_esc50_data(args, transforms):
     
     #ds_dict.save_to_disk("/mnt/work/lrauch/protopaper/data/hf_cache/esc50/esc50_disk")
     return ESC50(ds_dict, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
+
+
+
+
+def ensure_ks1_spc1(ds):
+    CORE = ["yes","no","up","down","left","right","on","off","stop","go"]
+    SPC1_NAMES = CORE + ["_unknown_", "_silence_"]  # 12 names
+    # If already SPC-1 (12 names in correct order), do nothing
+    lab = ds["train"].features["label"]
+    if hasattr(lab, "names") and list(lab.names) == SPC1_NAMES:
+        return ds
+
+    # Build raw→SPC-1 map from whatever label set the disk snapshot has
+    raw_names = lab.names
+    name2idx = {n: i for i, n in enumerate(raw_names)}
+    map_vec = np.full(len(raw_names), 10, dtype=np.int64)  # default -> _unknown_ = 10
+    for new_id, name in enumerate(CORE):
+        if name in name2idx:
+            map_vec[name2idx[name]] = new_id
+    if "_silence_" in name2idx:
+        map_vec[name2idx["_silence_"]] = 11
+
+    def map_batch(batch):
+        lbl = np.asarray(batch["label"], dtype=np.int64)
+        return {"label": map_vec[lbl].tolist()}
+
+    nproc = min(8, os.cpu_count() or 1)
+    for split in ds.keys():
+        ds[split] = ds[split].map(
+            map_batch, batched=True, batch_size=65536,
+            num_proc=nproc, desc=f"KS1→SPC-1 ({split})"
+        )
+
+    # Set schema to 12-class ClassLabel (so downstream .features is correct)
+    ds = ds.cast_column("label", ClassLabel(names=SPC1_NAMES))
+    return ds

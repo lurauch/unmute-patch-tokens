@@ -56,21 +56,16 @@ def objective(trial, base_cfg, experiment_name):
         
         # Stage A uses pruning
         _, val_metric = train_and_evaluate(
-            cfg, trial, experiment_name, enable_pruning=True, run_name=run_name
+            cfg, trial, experiment_name, enable_pruning=base_cfg.optimization.enable_pruning, run_name=run_name
         )
         return val_metric
     
     except optuna.TrialPruned:
         print(f"Trial {trial.number} pruned")
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
         raise
 
     except Exception as e:
         print(f"Trial {trial.number} failed: {e}")
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
-        # Mark as pruned so study continues smoothly
         raise optuna.TrialPruned()
 
 
@@ -351,7 +346,7 @@ def optimize(cfg):
         n_trials=cfg.optimization.n_trials,
         timeout=cfg.optimization.timeout,
         show_progress_bar=True,
-        gc_after_trial=True
+        gc_after_trial=False
     )
 
     # Print stats

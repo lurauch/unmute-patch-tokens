@@ -39,7 +39,7 @@ class HSN(BaseData):
                  val_split: float = 0.0,
                  seed: int = None,
                  fallback_ffmpeg: bool = False,
-                 target_sr: int = 16_000,
+                 target_sr: int = 32_000,
                  train_window_s: float = 5.0,
                  mix_augment: dict = None,
                  replications: int = 1) -> None:  # added
@@ -120,7 +120,7 @@ class _HSNDataset(Dataset):
     """Internal HSN dataset wrapper"""
     
     def __init__(self, dataset, split: str = "train", transform=None,
-                 target_sr: int = 16_000, train_window_s: float = 5.0,
+                 target_sr: int = 32_000, train_window_s: float = 5.0,
                  mix_augment: dict = None,
                  replications: int = 1,
                  base_seed: int = 0):

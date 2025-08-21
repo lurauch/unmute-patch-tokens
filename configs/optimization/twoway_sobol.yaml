@@ -20,6 +20,8 @@ load_if_exists: false
 n_trials: 50
 exploration_ratio: 0.50
 timeout: null
+enable_pruning: true
+
 
 results_dir: ${paths.results_path}/results_optimization
 study_name: probing_hpo_${dataset.name}_${backbone.name}_${head.name}
