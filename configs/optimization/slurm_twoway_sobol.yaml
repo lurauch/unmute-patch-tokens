@@ -3,6 +3,7 @@ trainer: # does not overwrite main trainer
   enable_checkpointing: false
   logger: null
   num_sanity_val_steps: 0
+  enabel_progress_bar: false
 
 storage_backend: journal #sqlite, postgress, journal
 
