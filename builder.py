@@ -30,6 +30,13 @@ from data.esc50 import ESC50
 from data.ks1 import KS1
 from data.ks2 import KS2
 from data.hsn import HSN
+from data.nbp import NBP
+from data.nes import NES
+from data.per import PER
+from data.pow import POW
+from data.sne import SNE
+from data.ssw import SSW
+from data.uhh import UHH
 from data.tiny_imagenet import TinyImageNet
 
 from heads.linear import Linear
@@ -45,7 +52,8 @@ image_multiclass_datasets = ['cifar10','dopanim', 'dtd', 'tiny_imagenet']
 image_multilabel_datasets = ['coco14', 'voc2007', "coco17", "ade20k"]
 
 audio_multiclass_datasets = ["esc50", "ks1", "ks2"]
-audio_multilabel_datasets = ["as-20k", "fsd50k", "desed", "urban-sed", "spass", "hsn"]
+audio_multilabel_datasets = ["as-20k", "fsd50k", "desed", "urban-sed", "spass", "hsn", "nbp", "nes", "per", "pow", "sne", "ssw", "uhh"]
+audio_multilabel_birdset = ["hsn", "nbp", "nes", "per", "pow", "sne", "ssw", "uhh"]
 
 audio_models = ["eat", "sslam", "amae", "beats", "asit"]
 
@@ -398,6 +406,10 @@ def build_audio_data(args):
         dataset.set_format("torch", columns=args.dataset.columns, output_all_columns=False)
         dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, decode=True))
 
+        if args.dataset.name in audio_multilabel_birdset:
+            dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, decode=False))
+            mix_aug = args.dataset.mix_augment if hasattr(args.dataset, 'mix_augment') else None
+
         if args.dataset.name == "as-20k":
             data = AS20K(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
         elif args.dataset.name == "fsd50k":
@@ -415,9 +427,21 @@ def build_audio_data(args):
         elif args.dataset.name == "ks2":
             data = KS2(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
         elif args.dataset.name == "hsn":
-            dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, decode=False))
-            mix_aug = args.dataset.mix_augment if hasattr(args.dataset, 'mix_augment') else None
-            data = HSN(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg, mix_augment=mix_aug, replications=args.dataset.replications)
+            data = HSN(dataset, transforms=transforms, mix_augment=mix_aug, replications=args.dataset.replications)
+        elif args.dataset.name == "nbp":
+            data = NBP(dataset, transforms=transforms, mix_augment=mix_aug, replications=args.dataset.replications)
+        elif args.dataset.name == "nes":
+            data = NES(dataset, transforms=transforms, mix_augment=mix_aug, replications=args.dataset.replications)
+        elif args.dataset.name == "per":
+            data = PER(dataset, transforms=transforms, mix_augment=mix_aug, replications=args.dataset.replications)
+        elif args.dataset.name == "pow":
+            data = POW(dataset, transforms=transforms, mix_augment=mix_aug, replications=args.dataset.replications)
+        elif args.dataset.name == "sne":
+            data = SNE(dataset, transforms=transforms, mix_augment=mix_aug, replications=args.dataset.replications)
+        elif args.dataset.name == "ssw":
+            data = SSW(dataset, transforms=transforms, mix_augment=mix_aug, replications=args.dataset.replications)
+        elif args.dataset.name == "uhh":
+            data = UHH(dataset, transforms=transforms, mix_augment=mix_aug, replications=args.dataset.replications)
         else:
             raise NotImplementedError(f"Dataset {args.dataset.name} not implemented")
         
@@ -432,10 +456,6 @@ def build_audio_data(args):
             data = build_esc50_data(args, transforms)
         
         elif args.dataset.name == "ks1":
-            # dataset = load_dataset("google/speech_commands", "v0.01", cache_dir=args.dataset.hf_cache_path, trust_remote_code=True, num_proc=1) # for ds < 4
-            # dataset.set_format("torch", columns=args.dataset.columns, output_all_columns=False)
-            # dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, decode=True))
-            # data = KS1(dataset, transforms=transforms)
             print("not working")
 
         elif args.dataset.name == "ks2":
@@ -504,29 +524,14 @@ def build_model(args, num_features, num_classes):
             num_queries = 1,
             d_out = 1)
     elif args.head.name == "prototypical":
-        if args.dataset.name in image_multilabel_datasets or args.dataset.name in audio_multilabel_datasets:
-            # head = Prototypical_multi(
-            #     num_prototypes = args.head.num_prototypes,
-            #     channels_prototypes = num_features,
-            #     h_prototypes = 1,
-            #     w_prototypes = 1,
-            #     num_classes = num_classes,
-            # )
-            head = Prototypical_multi(
+        head = Prototypical_multi(
                 dim=num_features,
                 num_prototypes=args.head.num_prototypes,
                 num_classes=num_classes,
                 topk_k=getattr(args.head, 'topk_k', 1),
                 #add_on_layers_type=getattr(args.head, 'add_on_layers_type', 'upsample'),
             )
-        else:
-            head = Prototypical(
-                num_prototypes = 15,
-                channels_prototypes = num_features,
-                h_prototypes = 1,
-                w_prototypes = 1,
-                num_classes = num_classes,
-            )
+
     elif args.head.name == "prototypical_binarized":
         from heads.prototypical import Prototypical_multi_binarized
         head = Prototypical_multi_binarized(
@@ -590,24 +595,24 @@ def build_model(args, num_features, num_classes):
                 num_labels=num_classes,
                 average="macro"
             ),
-            "f1": F1Score(
-                task="multilabel",
-                num_labels=num_classes,
-                average="macro",
-                threshold=0.5,
-            ),
-            "precision": Precision(
-                task="multilabel",
-                num_labels=num_classes,
-                average="macro",
-                threshold=0.5,
-            ),
-            "recall": Recall(
-                task="multilabel",
-                num_labels=num_classes,
-                average="macro",
-                threshold=0.5,
-            ),
+            # "f1": F1Score(
+            #     task="multilabel",
+            #     num_labels=num_classes,
+            #     average="macro",
+            #     threshold=0.5,
+            # ),
+            # "precision": Precision(
+            #     task="multilabel",
+            #     num_labels=num_classes,
+            #     average="macro",
+            #     threshold=0.5,
+            # ),
+            # "recall": Recall(
+            #     task="multilabel",
+            #     num_labels=num_classes,
+            #     average="macro",
+            #     threshold=0.5,
+            # ),
         }
 
         loss = AsymmetricLossMultiLabel()

@@ -1,0 +1,20 @@
+name: nbp
+path: ${paths.data_path}
+cache_features: True
+num_workers: 0 
+feature_map: True
+load_ram: True
+columns: ["filepath", "labels", "detected_events", "start_time", "end_time"]
+hf_name: dbd-research-group/BirdSet
+hf_cache_path: ${paths.hf_cache_path}/nbp
+save_to_disk_path: ${paths.hf_cache_path}/NBP/NBP_disk_64shot
+precache_path: ${paths.data_path}/precache/${.name}/${backbone.name}
+replications: 5
+mix_augment:  # added
+  enabled: true
+  p: 0.9
+  min_snr_in_db: 2.0
+  max_snr_in_db: 30.0
+  mix_target: union
+  max_samples: 3
+  roll: true
