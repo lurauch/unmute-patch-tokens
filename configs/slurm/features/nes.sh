@@ -5,7 +5,8 @@
 #SBATCH --array=1-9
 #SBATCH --output=/dev/null
 #SBATCH --job-name=precompute_nes
-#SBATCH --exclude=gpu-l40s-[1-1],gpu-a100-[1-5],gpu-v100-[1-3]
+#SBATCH --nodelist=cpu-epyc-[1-3,5]
+#SBATCH --gres=none
 
 # Define variables for dynamic naming
 dataset="nes"
