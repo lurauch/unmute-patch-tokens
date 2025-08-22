@@ -6,6 +6,7 @@
 #SBATCH --output=/dev/null
 #SBATCH --job-name=precompute_nes
 #SBATCH --exclude=gpu-l40s-1
+#SBATCH --constraint="epyc&!gpu"
 
 # Define variables for dynamic naming
 dataset="nes"
