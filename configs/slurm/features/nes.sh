@@ -2,7 +2,7 @@
 #SBATCH --partition=main
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=200G
-#SBATCH --array=1-9
+#SBATCH --array=1-9#1
 #SBATCH --output=/dev/null
 #SBATCH --job-name=precompute_nes
 #SBATCH --nodelist=cpu-epyc-[1-3,5]
