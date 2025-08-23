@@ -27,6 +27,11 @@ from util import HybridSampler
 import torch
 torch.set_float32_matmul_precision("medium")
 
+from builder import (
+    build_backbone, build_audio_data, build_image_data,
+    image_multiclass_datasets, image_multilabel_datasets,
+    audio_multiclass_datasets, audio_multilabel_datasets
+)
 
 # HPO objective (Stage A)
 # -----------------------------
@@ -93,7 +98,7 @@ def train_and_evaluate(cfg, trial, experiment_name, *, enable_pruning=True, run_
     model = build_model(cfg, feature_dim, num_classes)
 
     # Metric
-    if cfg.dataset.name in ["as-20k", "fsd50k", "desed", "urban-sed", "spass", "coco14", "voc2007", "coco17", "ade20k", "hsn"]:
+    if cfg.dataset.name in image_multilabel_datasets or cfg.dataset.name in audio_multilabel_datasets:
         metric_name = "val_map"  # multilabel
     else:
         metric_name = "val_multiclassaccuracy"  # multiclass
