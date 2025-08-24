@@ -3,16 +3,17 @@
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=150GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-8
+#SBATCH --array=1-2
 #SBATCH --output=/dev/null
 #SBATCH --job-name=hpo_beats_base_plus_urban_sed
 
 # Define variables for dynamic naming
-backbone="amae_base_iter3_plus"
+backbone="beats_base_iter3_plus"
 dataset="urban_sed"
 
 # Define the heads array
-heads=("prototypical_binarized_simple" "prototypical" "attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
+heads=("mlp" "linear_concat")
+#heads=("prototypical_binarized_simple" "prototypical" "attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
 # Get the head for this array task
 head=${heads[$SLURM_ARRAY_TASK_ID]}
 
