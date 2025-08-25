@@ -12,7 +12,7 @@ backbone="beats_base_iter3"
 dataset="desed"
 
 # Define the heads array
-heads=("linear_concat")
+heads=("prototypical_binarized_simple")
 #heads=("prototypical_binarized_simple" "prototypical" "attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
 # Get the head for this array task
 head=${heads[$SLURM_ARRAY_TASK_ID]}
