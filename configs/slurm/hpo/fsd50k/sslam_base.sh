@@ -3,7 +3,7 @@
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=150GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-8
+#SBATCH --array=1-2
 #SBATCH --output=/dev/null
 #SBATCH --job-name=hpo_sslam_base_fsd50k
 
@@ -12,7 +12,8 @@ backbone="sslam_base"
 dataset="fsd50k"
 
 # Define the heads array
-heads=("prototypical_binarized_simple" "prototypical" "attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
+#heads=("prototypical_binarized_simple" "prototypical" "attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
+heads=("prototypical_binarized_simple" "linear_concat")
 # Get the head for this array task
 head=${heads[$SLURM_ARRAY_TASK_ID]}
 
@@ -57,11 +58,11 @@ PY_ARGS=(
     mlflow_uri=sqlite:////mnt/work/lrauch/protopaper/exps.db
     trainer.accelerator=gpu
     trainer.logger=null
-    optimization.reset_study=false
+    optimization.reset_study=true
 )
 
 if [[ $head == *prototypical* ]]; then
-	PY_ARGS+=(head.num_prototypes=10)
+	PY_ARGS+=(head.num_prototypes=15)
 fi
 
 python optimize_hparams.py "${PY_ARGS[@]}"

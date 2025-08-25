@@ -3,7 +3,7 @@
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=150GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-8
+#SBATCH --array=1-1
 #SBATCH --output=/dev/null
 #SBATCH --job-name=hpo_amae_base_fsd50k
 
@@ -12,7 +12,8 @@ backbone="amae_base"
 dataset="fsd50k"
 
 # Define the heads array
-heads=("prototypical_binarized_simple" "prototypical" "attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
+# heads=("prototypical_binarized_simple" "prototypical" "attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
+heads=("prototypical_binarized_simple")
 # Get the head for this array task
 head=${heads[$SLURM_ARRAY_TASK_ID]}
 
@@ -61,7 +62,7 @@ PY_ARGS=(
 )
 
 if [[ $head == *prototypical* ]]; then
-	PY_ARGS+=(head.num_prototypes=10)
+	PY_ARGS+=(head.num_prototypes=15)
 fi
 
 python optimize_hparams.py "${PY_ARGS[@]}"

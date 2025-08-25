@@ -3,7 +3,7 @@
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=150GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-8
+#SBATCH --array=1-2
 #SBATCH --output=/dev/null
 #SBATCH --job-name=hpo_eat_base_plus_spass
 
@@ -12,7 +12,9 @@ backbone="eat_base_plus"
 dataset="spass"
 
 # Define the heads array
-heads=("prototypical_binarized_simple" "prototypical" "attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
+# heads=("prototypical_binarized_simple" "prototypical" "attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
+heads=("prototypical_binarized_simple" "linear_concat")
+
 # Get the head for this array task
 head=${heads[$SLURM_ARRAY_TASK_ID]}
 
@@ -57,7 +59,7 @@ PY_ARGS=(
     mlflow_uri=sqlite:////mnt/work/lrauch/protopaper/exps.db
     trainer.accelerator=gpu
     trainer.logger=null
-    optimization.reset_study=false
+    optimization.reset_study=true
 )
 
 python optimize_hparams.py "${PY_ARGS[@]}"

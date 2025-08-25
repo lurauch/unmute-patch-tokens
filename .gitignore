@@ -10,3 +10,4 @@ proto_w.py
 /lightning_logs/
 *.json
 *.wav
+*.png
