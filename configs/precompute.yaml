@@ -1,5 +1,5 @@
 defaults:
-  - backbone: audio/eat_base_plus
+  - backbone: audio/amae_base_plus
   - dataset: audio/hsn
   - paths: workstation
   - _self_

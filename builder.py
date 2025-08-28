@@ -43,6 +43,7 @@ from heads.linear import Linear
 from heads.mlp import MLP
 from heads.convprobe import ConvProbe
 from heads.attentive import Attentive
+from heads.simpool import SimPool
 from heads.prototypical import Prototypical_multi
 from heads.efficient_probing import EfficientProbing
 from heads.base import FeatureClassifier
@@ -175,10 +176,22 @@ def build_backbone(args):
     
     elif "amae" in args.backbone.name:                
         if args.backbone.size == "base":
-            print(f"Loading {args.backbone.name} from {args.backbone.hf_name}")
-            model = timm.create_model(
-                args.backbone.hf_name, 
-                pretrained=True)
+            if "plus" in args.backbone.name:
+                model = timm.create_model(
+                    args.backbone.hf_name, 
+                    pretrained=False)
+                print(f"Loading {args.backbone.name} and overwriting with {args.backbone.ckpt_path}")
+                ckpt = torch.load(args.backbone.ckpt_path, map_location="cpu", weights_only=False)
+                missing_keys, unexpected_keys = model.load_state_dict(ckpt["model"], strict=False)
+                if missing_keys:
+                    print(f"Missing keys: {missing_keys}")
+                if unexpected_keys:
+                    print(f"Unexpected keys: {unexpected_keys}")
+            else:
+                print(f"Loading {args.backbone.name} directly from {args.backbone.hf_name}")
+                model = timm.create_model(
+                    args.backbone.hf_name, 
+                    pretrained=True)
         else:
             raise NotImplementedError(f"Backbone size {args.backbone.size} not implemented")
 
@@ -531,6 +544,13 @@ def build_model(args, num_features, num_classes):
                 topk_k=getattr(args.head, 'topk_k', 1),
                 #add_on_layers_type=getattr(args.head, 'add_on_layers_type', 'upsample'),
             )
+    elif args.head.name == "simpool":
+        head = SimPool(
+            dim=num_features,
+            out_features=num_classes,
+            qkv_bias=False,
+            qk_scale=None,
+        )
 
     elif args.head.name == "prototypical_binarized":
         from heads.prototypical import Prototypical_multi_binarized

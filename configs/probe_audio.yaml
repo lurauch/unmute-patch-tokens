@@ -1,7 +1,7 @@
 defaults: 
-  - head: attentive
-  - backbone: audio/eat_base_plus
-  - dataset: audio/hsn
+  - head: simpool
+  - backbone: audio/eat_base
+  - dataset: audio/urban_sed
   - optimization: null
   - experiment: null
   - paths: workstation

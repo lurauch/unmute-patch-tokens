@@ -6,3 +6,4 @@ target_length: 1024
 norm_mean: -4.268
 norm_std: 4.569
 hf_name: hf_hub:gaunernst/vit_base_patch16_1024_128.audiomae_as2m_ft_as20k # not good, we need another ckpt
+ckpt_path: ${paths.model_path}/amae_base_plus.pt
