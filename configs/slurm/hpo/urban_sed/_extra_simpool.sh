@@ -6,6 +6,7 @@
 #SBATCH --array=1-8
 #SBATCH --output=/dev/null
 #SBATCH --job-name=hpo_simpool_urban_sed
+#SBATCH --time=2-15:00:00  
 
 # Define variables for dynamic naming
 head="simpool"
