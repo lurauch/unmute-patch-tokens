@@ -558,7 +558,7 @@ def build_model(args, num_features, num_classes):
             dim = num_features,
             out_features = num_classes,
             self_attention_apply_to = "map",
-            activation = "tanh",
+            activation = "relu",
             depth = 2,
             cond = "none",
             content = "all",
