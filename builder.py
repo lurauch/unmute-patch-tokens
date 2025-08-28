@@ -46,6 +46,7 @@ from heads.attentive import Attentive
 from heads.simpool import SimPool
 from heads.prototypical import Prototypical_multi
 from heads.efficient_probing import EfficientProbing
+from heads.abmilp import AbMILP
 from heads.base import FeatureClassifier
 from heads.utils import AsymmetricLossMultiLabel, AsymmetricPolyLossMultiLabel
 
@@ -550,6 +551,18 @@ def build_model(args, num_features, num_classes):
             out_features=num_classes,
             qkv_bias=False,
             qk_scale=None,
+        )
+    
+    elif args.head.name == "abmilp":
+        head = AbMILP(
+            dim = num_features,
+            out_features = num_classes,
+            self_attention_apply_to = "map",
+            activation = "tanh",
+            depth = 2,
+            cond = "none",
+            content = "all",
+            num_patches = None,
         )
 
     elif args.head.name == "prototypical_binarized":

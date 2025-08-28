@@ -1,5 +1,5 @@
 defaults: 
-  - head: simpool
+  - head: abmilp
   - backbone: audio/eat_base
   - dataset: audio/urban_sed
   - optimization: null
