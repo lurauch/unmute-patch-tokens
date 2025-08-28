@@ -36,7 +36,7 @@ source ~/.zshrc
 conda activate probing
 cd /mnt/home/lrauch/projects/prototypical
 
-ptimization_config="slurm_twoway_sobol"
+optimization_config="slurm_twoway_sobol"
 
 echo "Running optimization for head: $head"
 echo "Using backbone: $backbone (array task $SLURM_ARRAY_TASK_ID)"
