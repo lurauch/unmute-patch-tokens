@@ -1,18 +1,20 @@
 #!/usr/bin/env zsh
 #SBATCH --partition=main
 #SBATCH --cpus-per-task=32
-#SBATCH --mem=150GB
+#SBATCH --mem=100GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-8
+#SBATCH --array=1-1
 #SBATCH --output=/dev/null
 #SBATCH --job-name=hpo_amae_base_spass
+#SBATCH --time=1-15:00:00  
 
 # Define variables for dynamic naming
 backbone="amae_base"
 dataset="spass"
 
 # Define the heads array
-heads=("prototypical_binarized_simple" "prototypical" "attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
+heads=("prototypical_binarized_simple")
+# "prototypical" "attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
 # Get the head for this array task
 head=${heads[$SLURM_ARRAY_TASK_ID]}
 
@@ -57,7 +59,7 @@ PY_ARGS=(
     mlflow_uri=sqlite:////mnt/work/lrauch/protopaper/exps.db
     trainer.accelerator=gpu
     trainer.logger=null
-    optimization.reset_study=false
+    optimization.reset_study=true
 )
 
 python optimize_hparams.py "${PY_ARGS[@]}"
