@@ -43,6 +43,7 @@ datamodule:
   predict_batch_size: 128
   num_workers: 12
   pin_memory: False
+  persistent_workers: False
 
 
 #base
