@@ -41,7 +41,8 @@ trainer:
 datamodule: 
   train_batch_size: 128
   predict_batch_size: 128
-
+  num_workers: 12
+  pin_memory: False
 
 
 #base

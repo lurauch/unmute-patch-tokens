@@ -93,6 +93,8 @@ def train_and_evaluate(cfg, trial, experiment_name, *, enable_pruning=True, run_
         test_dataset=test_ds,
         train_batch_size=cfg.datamodule.train_batch_size,
         predict_batch_size=cfg.datamodule.predict_batch_size,
+        num_workers=cfg.datamodule.num_workers,
+        pin_memory=cfg.datamodule.pin_memory,
     )
 
     model = build_model(cfg, feature_dim, num_classes)
