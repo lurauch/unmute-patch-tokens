@@ -3,7 +3,7 @@
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=80GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-8
+#SBATCH --array=1-1
 #SBATCH --output=/dev/null
 #SBATCH --job-name=hpo_abmilp_spass
 #SBATCH --time=2-15:00:00  
@@ -13,8 +13,8 @@ head="abmilp"
 dataset="spass"
 
 # Define the backbones array (extracted from all the .sh files in the directory)
-backbones=("amae_base" "asit_base" "beats_base_iter3" "beats_base_plus" "eat_base" "eat_base_plus" "sslam_base" "sslam_base_plus")
-
+#backbones=("amae_base" "asit_base" "beats_base_iter3" "beats_base_plus" "eat_base" "eat_base_plus" "sslam_base" "sslam_base_plus")
+backbones=("beats_base_iter3_plus")
 # Get the backbone for this array task
 backbone=${backbones[$SLURM_ARRAY_TASK_ID]}
 
