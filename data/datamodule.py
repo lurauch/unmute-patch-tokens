@@ -9,7 +9,8 @@ class DataModule(L.LightningDataModule):
                  train_batch_size: int = 64,
                  predict_batch_size: int = 256,
                  num_workers: int = 8,
-                 pin_memory: bool = False
+                 pin_memory: bool = False,
+                 persistent_workers: bool = False
                  ):
         super().__init__()
 
@@ -20,6 +21,7 @@ class DataModule(L.LightningDataModule):
         self.predict_batch_size = predict_batch_size
         self.num_workers = num_workers
         self.pin_memory = pin_memory
+        self.persistent_workers = persistent_workers
 
     def train_dataloader(self):
         return DataLoader(
@@ -28,6 +30,7 @@ class DataModule(L.LightningDataModule):
             batch_size=self.train_batch_size,
             shuffle=True,
             pin_memory=self.pin_memory,
+            persistent_workers=self.persistent_workers,
         )
     
     def val_dataloader(self):
