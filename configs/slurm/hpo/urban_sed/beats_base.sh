@@ -1,7 +1,7 @@
 #!/usr/bin/env zsh
 #SBATCH --partition=main
-#SBATCH --cpus-per-task=32
-#SBATCH --mem=150GB
+#SBATCH --cpus-per-task=4
+#SBATCH --mem=100GB
 #SBATCH --gres=gpu:1
 #SBATCH --array=1-1
 #SBATCH --output=/dev/null
@@ -12,7 +12,7 @@ backbone="beats_base_iter3"
 dataset="urban_sed"
 
 # Define the heads array
-heads=("prototypical_binarized_simple")
+heads=("linear_concat")
 #heads=("prototypical_binarized_simple" "prototypical" "attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
 # Get the head for this array task
 head=${heads[$SLURM_ARRAY_TASK_ID]}
