@@ -1,9 +1,9 @@
 #!/usr/bin/env zsh
 #SBATCH --partition=main
-#SBATCH --cpus-per-task=16
-#SBATCH --mem=80GB
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=100GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-1
+#SBATCH --array=1-3
 #SBATCH --output=/dev/null
 #SBATCH --job-name=hpo_simpool_as20k
 #SBATCH --time=2-15:00:00  
@@ -14,7 +14,7 @@ dataset="as20k"
 
 # Define the backbones array (extracted from all the .sh files in the directory)
 #backbones=("amae_base" "asit_base" "beats_base_iter3" "beats_base_plus" "eat_base" "eat_base_plus" "sslam_base" "sslam_base_plus")
-backbones=("beats_base_iter3_plus")
+backbones=("beats_base_iter3_plus" "eat_base_plus" "sslam_base_plus")
 # Get the backbone for this array task
 backbone=${backbones[$SLURM_ARRAY_TASK_ID]}
 
