@@ -9,7 +9,7 @@ class DataModule(L.LightningDataModule):
                  train_batch_size: int = 64,
                  predict_batch_size: int = 256,
                  num_workers: int = 8,
-                 pin_memory: bool = True
+                 pin_memory: bool = False
                  ):
         super().__init__()
 
