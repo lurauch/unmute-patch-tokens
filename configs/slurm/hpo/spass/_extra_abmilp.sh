@@ -1,6 +1,6 @@
 #!/usr/bin/env zsh
 #SBATCH --partition=main
-#SBATCH --cpus-per-task=16
+#SBATCH --cpus-per-task=4
 #SBATCH --mem=80GB
 #SBATCH --gres=gpu:1
 #SBATCH --array=1-1
