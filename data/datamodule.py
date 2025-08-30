@@ -38,6 +38,8 @@ class DataModule(L.LightningDataModule):
             self.val_dataset,
             batch_size=self.predict_batch_size,
             num_workers=self.num_workers,
+            persistent_workers=self.persistent_workers,
+            pin_memory=self.pin_memory,
         )
     
     def test_dataloader(self):
@@ -45,4 +47,6 @@ class DataModule(L.LightningDataModule):
             self.test_dataset,
             batch_size=self.predict_batch_size,
             num_workers=self.num_workers,
+            persistent_workers=self.persistent_workers,
+            pin_memory=self.pin_memory,
         )
