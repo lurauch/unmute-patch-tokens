@@ -1,6 +1,6 @@
 defaults:
-  - backbone: audio/amae_base_plus
-  - dataset: audio/hsn
+  - backbone: audio/beats_base_iter3
+  - dataset: audio/urban_sed
   - paths: workstation
   - _self_
 

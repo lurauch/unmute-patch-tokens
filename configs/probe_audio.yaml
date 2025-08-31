@@ -1,6 +1,6 @@
 defaults: 
-  - head: abmilp
-  - backbone: audio/eat_base
+  - head: linear_concat
+  - backbone: audio/beats_base_iter3
   - dataset: audio/urban_sed
   - optimization: null
   - experiment: null
