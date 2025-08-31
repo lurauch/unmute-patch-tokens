@@ -3,7 +3,7 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=100GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-8
+#SBATCH --array=1-1
 #SBATCH --output=/dev/null
 #SBATCH --job-name=hpo_beats_base_iter3_plus_spass
 
