@@ -511,11 +511,15 @@ def build_model(args, num_features, num_classes):
     if args.head.name == "linear":
         head = Linear(num_features, num_classes)
     elif args.head.name == "linear_concat":
-        head = Linear(num_features*64*8, num_classes) #TODO fix: hard coded
+        head = nn.LazyLinear(num_classes) # input dim automatically since it could vary 
     elif args.head.name == "mlp":
         head = MLP(num_features, 512, num_classes) #TODO
     elif args.head.name == "mlp_concat":
-        head = MLP(num_features*64*8, 512, num_classes) #TODO
+        head = nn.Sequential(
+            nn.LazyLinear(512),
+            nn.ReLU(),
+            nn.Linear(512, num_classes)
+        )
     elif args.head.name == "convprobe":
         head = ConvProbe(num_features, num_classes)
     elif args.head.name == "attentive":

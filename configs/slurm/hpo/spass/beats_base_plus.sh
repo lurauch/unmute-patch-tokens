@@ -1,7 +1,7 @@
 #!/usr/bin/env zsh
 #SBATCH --partition=main
-#SBATCH --cpus-per-task=32
-#SBATCH --mem=150GB
+#SBATCH --cpus-per-task=4
+#SBATCH --mem=100GB
 #SBATCH --gres=gpu:1
 #SBATCH --array=1-8
 #SBATCH --output=/dev/null
@@ -12,7 +12,8 @@ backbone="beats_base_iter3_plus"
 dataset="spass"
 
 # Define the heads array
-heads=("prototypical_binarized_simple" "prototypical" "attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
+#heads=("prototypical_binarized_simple" "prototypical" "attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
+heads=("linear_concat")
 # Get the head for this array task
 head=${heads[$SLURM_ARRAY_TASK_ID]}
 
@@ -57,7 +58,7 @@ PY_ARGS=(
     mlflow_uri=sqlite:////mnt/work/lrauch/protopaper/exps.db
     trainer.accelerator=gpu
     trainer.logger=null
-    optimization.reset_study=false
+    optimization.reset_study=true
 )
 
 python optimize_hparams.py "${PY_ARGS[@]}"

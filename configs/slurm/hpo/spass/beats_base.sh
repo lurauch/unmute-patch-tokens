@@ -1,9 +1,9 @@
 #!/usr/bin/env zsh
 #SBATCH --partition=main
-#SBATCH --cpus-per-task=32
-#SBATCH --mem=150GB
+#SBATCH --cpus-per-task=4
+#SBATCH --mem=100GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-2
+#SBATCH --array=1-1
 #SBATCH --output=/dev/null
 #SBATCH --job-name=hpo_beats_base_iter3_spass
 
@@ -13,7 +13,7 @@ dataset="spass"
 
 # Define the heads array
 #heads=("prototypical_binarized_simple" "prototypical" "attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
-heads=("prototypical_binarized_simple" "linear_concat")
+heads=("linear_concat")
 
 # Get the head for this array task
 head=${heads[$SLURM_ARRAY_TASK_ID]}
