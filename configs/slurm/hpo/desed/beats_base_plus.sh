@@ -1,7 +1,7 @@
 #!/usr/bin/env zsh
 #SBATCH --partition=main
 #SBATCH --cpus-per-task=4
-#SBATCH --mem=1500B
+#SBATCH --mem=100GB
 #SBATCH --gres=gpu:1
 #SBATCH --array=1-1
 #SBATCH --output=/dev/null
