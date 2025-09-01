@@ -1,9 +1,9 @@
 #!/usr/bin/env zsh
 #SBATCH --partition=main
-#SBATCH --cpus-per-task=16
+#SBATCH --cpus-per-task=12
 #SBATCH --mem=100GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-1
+#SBATCH --array=1-7
 #SBATCH --output=/dev/null
 #SBATCH --job-name=hpo_mlpconcat_urban_sed
 #SBATCH --time=2-15:00:00  
@@ -13,8 +13,8 @@ head="mlp_concat"
 dataset="urban_sed"
 
 # Define the backbones array (extracted from all the .sh files in the directory)
-#backbones=("amae_base" "asit_base" "beats_base_iter3" "beats_base_plus" "eat_base" "eat_base_plus" "sslam_base" "sslam_base_plus")
-backbones=("eat_base")
+backbones=("amae_base" "asit_base" "beats_base_iter3" "beats_base_plus" "eat_base_plus" "sslam_base" "sslam_base_plus")
+#backbones=("eat_base")
 # Get the backbone for this array task
 backbone=${backbones[$SLURM_ARRAY_TASK_ID]}
 
