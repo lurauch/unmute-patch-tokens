@@ -39,8 +39,8 @@ class FeatureClassifier(L.LightningModule, ABC):
             cls_features = batch['cls_features'] if 'cls_features' in batch else None
             patch_features = batch['patch_features'] if self.use_patch_features else None
 
-            if self.use_patch_features and patch_features is not None and self.head.__class__.__name__ == "Linear":
-                features = patch_features.view(patch_features.size(0), -1) # for linear concat
+            if self.use_patch_features and patch_features is not None and self.head.__class__.__name__ == "Linear" or self.head.__class__.__name__ == "MLP":
+                features = patch_features.view(patch_features.size(0), -1) # for linear and mlp concat
             
             elif self.use_patch_features and patch_features is not None:
                 features = patch_features
