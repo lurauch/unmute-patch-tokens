@@ -36,7 +36,7 @@ trainer:
   enable_checkpointing: False
   sanity_check: False
   num_sanity_val_steps: 0
-  enable_progress_bar: True
+  enable_progress_bar: False
 
 datamodule: 
   train_batch_size: 128
