@@ -540,6 +540,8 @@ def build_model(args, num_features, num_classes):
     elif args.head.name == "linear_concat":
         if "beats" in args.backbone.name:
             n_features = num_features*62*8
+        elif "dasheng" in args.backbone.name:
+            n_features = num_features*250*1
         else:
             n_features = num_features*64*8
         head = nn.Linear(n_features, num_classes) 
@@ -548,6 +550,8 @@ def build_model(args, num_features, num_classes):
     elif args.head.name == "mlp_concat":
         if "beats" in args.backbone.name:
             n_features = num_features*62*8
+        elif "dasheng" in args.backbone.name:
+            n_features = num_features*250*1
         else:
             n_features = num_features*64*8
         head = MLP(n_features, 512, num_classes)
