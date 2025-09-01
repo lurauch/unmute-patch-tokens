@@ -12,7 +12,7 @@ from torchmetrics import Accuracy, AveragePrecision, F1Score, Precision, Recall
 
 from datasets import ClassLabel, Sequence, load_dataset, Audio, load_from_disk, DatasetDict
 
-from data.utils import FeatureDataset, DinoTransforms, EATTransforms, BEATsTransforms, ASiTTransforms
+from data.utils import FeatureDataset, DinoTransforms, EATTransforms, BEATsTransforms, ASiTTransforms, DashengTransforms
 
 from data.cifar10 import CIFAR10
 from data.dopanim import Dopanim
@@ -57,7 +57,7 @@ audio_multiclass_datasets = ["esc50", "ks1", "ks2"]
 audio_multilabel_datasets = ["as-20k", "fsd50k", "desed", "urban-sed", "spass", "hsn", "nbp", "nes", "per", "pow", "sne", "ssw", "uhh"]
 audio_multilabel_birdset = ["hsn", "nbp", "nes", "per", "pow", "sne", "ssw", "uhh"]
 
-audio_models = ["eat", "sslam", "amae", "beats", "asit"]
+audio_models = ["eat", "sslam", "amae", "beats", "asit", "dasheng"]
 
 def build_backbone(args):  
     if "dinov2" in args.backbone.name:
@@ -94,6 +94,28 @@ def build_backbone(args):
             trust_remote_code=True
         )
 
+        backbone = model.eval()
+    
+    elif "dasheng" in args.backbone.name: 
+        from transformers import AutoModel, AutoFeatureExtractor
+        
+        cache_dir = os.path.join(args.paths.model_path)
+        
+        model = AutoModel.from_pretrained(
+            args.backbone.hf_name,  # e.g., "mispeech/dasheng-base"
+            cache_dir=cache_dir,
+            outputdim=None,
+            trust_remote_code=True
+        )
+        
+        feature_extractor = AutoFeatureExtractor.from_pretrained(
+            args.backbone.hf_name,
+            cache_dir=cache_dir,
+            trust_remote_code=True
+        )
+        
+        # Store feature extractor in model for later use
+        model.feature_extractor = feature_extractor
         backbone = model.eval()
 
     elif "sslam" in args.backbone.name: 
@@ -402,6 +424,11 @@ def build_audio_data(args):
                 sample_rate=args.backbone.sample_rate,
                 norm_mean=args.backbone.norm_mean,
                 norm_std=args.backbone.norm_std
+            )
+        elif "dasheng" in args.backbone.name:
+            transforms = DashengTransforms(
+                target_length=args.backbone.target_length,
+                sample_rate=args.backbone.sample_rate,
             )
         else: #eat, sslam, amae
             transforms = EATTransforms(

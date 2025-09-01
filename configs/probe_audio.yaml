@@ -1,6 +1,6 @@
 defaults: 
-  - head: mlp_concat
-  - backbone: audio/eat_base
+  - head: prototypical_binarized_simple
+  - backbone: audio/dasheng_base
   - dataset: audio/urban_sed
   - optimization: null
   - experiment: null
@@ -36,13 +36,13 @@ trainer:
   enable_checkpointing: False
   sanity_check: False
   num_sanity_val_steps: 0
-  enable_progress_bar: False
+  enable_progress_bar: True
 
 datamodule: 
   train_batch_size: 128
   predict_batch_size: 128
-  num_workers: 0
-  pin_memory: False
+  num_workers: 8
+  pin_memory: True
   persistent_workers: False
 
 

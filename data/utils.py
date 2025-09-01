@@ -222,6 +222,56 @@ class FeatureDataset(Dataset):
                     ps = model.patch_embed.proj.kernel_size[0]
                     H_ps, W_ps = T // ps, F // ps #TODO CHECK!
                     patch_tokens = patch_tokens.reshape(B, H_ps, W_ps, -1).permute(0, 3, 1, 2).contiguous() #batch, hidden_dim, 64, 8
+                
+                elif "dasheng" in self.name: 
+                    # Dasheng expects processed mel-spectrogram features
+                    # The model includes a feature extractor that converts raw audio to mel-spec
+                    
+                    if hasattr(model, 'feature_extractor'):
+                        # Convert tensor back to numpy for feature extractor if needed
+                        if isinstance(images, torch.Tensor):
+                            # Assuming images shape is [batch_size, 1, samples] or [batch_size, samples]
+                            if images.dim() == 3:
+                                audio_arrays = images.squeeze(1).cpu().numpy()  # Remove channel dim
+                            else:
+                                audio_arrays = images.cpu().numpy()
+                            
+                            # Process each audio in the batch
+                            processed_inputs = []
+                            for audio_array in audio_arrays:
+                                inputs = model.feature_extractor(
+                                    audio_array, 
+                                    sampling_rate=16000,  # Dasheng expects 16kHz
+                                    return_tensors="pt"
+                                )
+                                processed_inputs.append(inputs.input_values)
+                            
+                            # Stack all processed inputs
+                            processed_tensor = torch.cat(processed_inputs, dim=0).to(device)
+                        else:
+                            processed_tensor = images
+                    else:
+                        # Fallback: assume images are already preprocessed mel-spectrograms
+                        processed_tensor = images
+                    
+                    # Forward pass through Dasheng
+                    with torch.no_grad():
+                        outputs = model(input_values=processed_tensor)
+                    
+                    # Extract features according to Dasheng's output format
+                    cls_token = outputs.logits  # Global pooled features [batch_size, 768]
+                    patch_tokens = outputs.hidden_states  # Temporal patch features [batch_size, 25, 768]
+                    
+                    # IMPORTANT: Dasheng uses temporal chunking, not spatial patches
+                    # The 25 tokens represent temporal chunks, not spatial patches
+                    # For compatibility with your framework, we need to create a "pseudo-spatial" layout
+                    
+                    B, num_temporal_chunks, D = patch_tokens.shape  # [256, 25, 768]
+                    
+                    # Option 1: Treat as 1D temporal sequence with height=1
+                    # This maintains the temporal nature while fitting the expected 4D format
+                    patch_tokens = patch_tokens.unsqueeze(-1)  # [B, 25, 768, 1]
+                    patch_tokens = patch_tokens.permute(0, 2, 1, 3).contiguous()  # [B, 768, 25, 1]
 
                 cls_features.append(cls_token.detach().cpu().half())
                 patch_features.append(patch_tokens.detach().cpu().half())
@@ -560,7 +610,72 @@ class ASiTTransforms():
             self.norm_std,      
             augment=False  # No augmentation for evaluation
         )
+
+class DashengTransforms():
+    def __init__(self, target_length=160_000, sample_rate=16_000, augment=False):
+        """
+        Audio transforms for Dasheng models - minimal preprocessing since Dasheng has its own feature extractor
+        
+        Args:
+            target_length (int): Target number of samples for waveform (160000 for 10s at 16kHz)
+            sample_rate (int): Target sample rate (16000 for Dasheng)
+            augment (bool): Whether to apply data augmentation
+        """
+        self.target_length = target_length
+        self.sample_rate = sample_rate
+        self.augment = augment
     
+    def __call__(self, audio_input):
+        if isinstance(audio_input, str):
+            # File path - load audio
+            wav, sr = sf.read(audio_input)
+            waveform = torch.tensor(wav).float()
+        elif isinstance(audio_input, tuple):
+            # Pre-loaded audio data as (waveform, sample_rate)
+            waveform, sr = audio_input
+            if not isinstance(waveform, torch.Tensor):
+                waveform = torch.tensor(waveform).float()
+        else:
+            # If already a tensor 
+            waveform = audio_input
+            sr = self.sample_rate
+        
+        # Ensure waveform is 1D
+        if waveform.dim() > 1:
+            waveform = waveform.squeeze()
+        
+        # Resample if needed
+        if sr != self.sample_rate:
+            waveform = torchaudio.functional.resample(waveform, sr, self.sample_rate)
+        
+        # Pad or truncate to target length
+        current_length = waveform.shape[0]
+        if current_length < self.target_length:
+            # Pad with zeros
+            padding = self.target_length - current_length
+            waveform = torch.nn.functional.pad(waveform, (0, padding))
+        else:
+            # Truncate
+            waveform = waveform[:self.target_length]
+        
+        # Return raw waveform for Dasheng's feature extractor to process
+        return waveform
+    
+    @property
+    def train_transform(self):
+        return DashengTransforms(
+            self.target_length, 
+            self.sample_rate, 
+            augment=False  # Enable augmentation for training if needed
+        )
+    
+    @property
+    def eval_transform(self):
+        return DashengTransforms(
+            self.target_length, 
+            self.sample_rate, 
+            augment=False  # No augmentation for evaluation
+        )
 
 def extract_waveform(audio_obj):
     # Extract file path and desired sample rate from TorchCodec object
@@ -670,3 +785,5 @@ def extract_birdset(filepath: str,
         wav = _resample_linear(wav, orig_sr, target_sr)
 
     return torch.from_numpy(wav).float().unsqueeze(0)
+
+

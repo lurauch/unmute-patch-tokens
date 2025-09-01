@@ -1,5 +1,5 @@
 defaults:
-  - backbone: audio/beats_base_iter3
+  - backbone: audio/dasheng_base
   - dataset: audio/urban_sed
   - paths: workstation
   - _self_
