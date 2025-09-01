@@ -1,7 +1,7 @@
 #!/usr/bin/env zsh
 #SBATCH --partition=main
 #SBATCH --cpus-per-task=16
-#SBATCH --mem=200G
+#SBATCH --mem=100G
 #SBATCH --gres=gpu:0
 #SBATCH --array=1-1
 #SBATCH --output=/dev/null
@@ -14,7 +14,7 @@ dataset="urban_sed"
 #backbones=("amae_base" "asit_base" "beats_base_iter3" "beats_base_iter3+" "eat_base" "sslam_base")
 #backbones=("beats_base_iter3" "beats_base_iter3_plus" "asit_base")
 #backbones=("amae_base_plus" "eat_base_plus" "sslam_base_plus")
-backbones=("sslam_base_plus")
+backbones=("dasheng_base")
 # Get the backbone for this array task
 backbone=${backbones[$SLURM_ARRAY_TASK_ID]}
 
