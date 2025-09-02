@@ -1,7 +1,7 @@
 #!/usr/bin/env zsh
 #SBATCH --partition=main
-#SBATCH --cpus-per-task=32
-#SBATCH --mem=150GB
+#SBATCH --cpus-per-task=12
+#SBATCH --mem=100GB
 #SBATCH --gres=gpu:1
 #SBATCH --array=1-6
 #SBATCH --output=/dev/null
@@ -18,9 +18,9 @@ head=${heads[$SLURM_ARRAY_TASK_ID]}
 
 # Set dynamic log path
 job_name="hpo_${head}_${backbone}_${dataset}"
-log_path="/mnt/work/lrauch/protopaper/logs/hpo/pow/${job_name}.log"
+log_path="/mnt/work/lrauch/protopaper/logs/hpo/hsn/${job_name}.log"
 
-mkdir -p "/mnt/work/lrauch/protopaper/logs/hpo/pow"
+mkdir -p "/mnt/work/lrauch/protopaper/logs/hpo/hsn"
 
 # Redirect output to the dynamic log file
 exec > "$log_path" 2>&1
