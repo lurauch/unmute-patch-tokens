@@ -3,7 +3,7 @@
 #SBATCH --cpus-per-task=12
 #SBATCH --mem=100GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-11
+#SBATCH --array=1-1
 #SBATCH --output=/dev/null
 #SBATCH --job-name=hpo_dasheng_base_desed
 
@@ -12,7 +12,8 @@ backbone="dasheng_base"
 dataset="desed"
 
 # Define the heads array
-heads=("prototypical_binarized_simple" "prototypical" "attentive" "simpool" "abmilp" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp" "mlp_concat")
+#heads=("prototypical_binarized_simple" "prototypical" "attentive" "simpool" "abmilp" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp" "mlp_concat")
+heads=("mlp")
 #heads=("prototypical_binarized_simple" "prototypical" "attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
 # Get the head for this array task
 head=${heads[$SLURM_ARRAY_TASK_ID]}
