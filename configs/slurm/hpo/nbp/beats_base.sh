@@ -8,7 +8,7 @@
 #SBATCH --job-name=hpo_beats_base_nbp
 
 # Define variables for dynamic naming
-backbone="beats_base"
+backbone="beats_base_iter3"
 dataset="nbp"
 
 # Define the heads array
