@@ -6,7 +6,7 @@ import os
 import timm
 import numpy as np
 import json
-from transformers import AutoModel
+from transformers import AutoModel, AutoFeatureExtractor
 from omegaconf import OmegaConf
 from torchmetrics import Accuracy, AveragePrecision, F1Score, Precision, Recall
 
@@ -96,9 +96,7 @@ def build_backbone(args):
 
         backbone = model.eval()
     
-    elif "dasheng" in args.backbone.name: 
-        from transformers import AutoModel, AutoFeatureExtractor
-        
+    elif "dasheng" in args.backbone.name:         
         cache_dir = os.path.join(args.paths.model_path)
         
         model = AutoModel.from_pretrained(

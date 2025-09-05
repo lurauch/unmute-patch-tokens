@@ -11,3 +11,5 @@ proto_w.py
 *.json
 *.wav
 *.png
+*.ckpt
+/saved_models/

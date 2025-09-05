@@ -1,7 +1,7 @@
 defaults: 
   - head: prototypical_binarized_simple
-  - backbone: audio/dasheng_base
-  - dataset: audio/urban_sed
+  - backbone: audio/eat_base
+  - dataset: audio/desed
   - optimization: null
   - experiment: null
   - paths: workstation
@@ -18,7 +18,7 @@ hydra:
 seed: 1
 experiment_name: audio_probe_${dataset.name} 
 mlflow_uri: sqlite:///test.db
-
+save_checkpoint: False
 # dataset: 
 #   name: fsd50k
 #   path: /home/datasets
@@ -45,6 +45,17 @@ datamodule:
   pin_memory: True
   persistent_workers: False
 
+optimizer: 
+  name: AdamW
+  lr: 0.03314861618271489
+  prototype_lr: 0.03314861618271489
+  weight_decay:  4.912349823063512e-05
+
+# optimizer: 
+#   name: AdamW
+#   lr: 0.0002384730707368715
+#   weight_decay: 0.00028430485872149857
+
 
 #base
 # precache_path_train: /home/datasets/4792e433597d3cc2faf21582600e2a59_eat_base_FSD50K.pth
@@ -62,8 +73,8 @@ datamodule:
 #   weight_decay: 5e-5
 
 # # # #attentive
-optimizer: 
-  name: AdamW
-  lr: 0.0001
-  prototype_lr: 0.04
-  weight_decay: 5e-4
+# optimizer: 
+#   name: AdamW
+#   lr: 0.0001
+#   prototype_lr: 0.04
+#   weight_decay: 5e-4

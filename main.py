@@ -1,9 +1,10 @@
 import sys
+import os
 import hydra
 from omegaconf import OmegaConf
 import lightning as L 
 from lightning import seed_everything
-from lightning.pytorch.callbacks import RichProgressBar, RichModelSummary
+from lightning.pytorch.callbacks import RichProgressBar, RichModelSummary, ModelCheckpoint
 from lightning.pytorch.loggers import MLFlowLogger
 from builder import build_dataset, build_model, flatten_cfg
 from data.datamodule import DataModule
@@ -32,6 +33,22 @@ def main(args):
     hparams["total_params"] = sum(p.numel() for p in model.parameters())
     model.save_hyperparameters(hparams)
 
+    callbacks = [
+        RichProgressBar(),
+        RichModelSummary(max_depth=-1)
+    ]
+
+    save_ckpt = getattr(args, 'save_checkpoint', False)
+    if save_ckpt:
+        os.makedirs("saved_models/", exist_ok=True)
+        checkpoint_callback = ModelCheckpoint(
+            dirpath="saved_models/",
+            filename=f"{args.dataset.name}_{args.head.name}_{args.backbone.name}_{datetime.now().strftime('%Y%m%d_%H%M%S')}",
+            save_on_train_epoch_end=True,
+            every_n_epochs=args.trainer.max_epochs 
+        )
+        callbacks.append(checkpoint_callback)
+
     if sys.gettrace():
         print("Debugging, no logging")
         logger = None
@@ -52,11 +69,8 @@ def main(args):
         devices=args.trainer.devices,
         precision=args.trainer.precision,
         logger=logger,
-        enable_checkpointing=args.trainer.enable_checkpointing,
-        callbacks=[
-            RichProgressBar(),
-            RichModelSummary(max_depth=-1)
-        ]
+        enable_checkpointing=save_ckpt,
+        callbacks=callbacks
     )
 
     trainer.fit(

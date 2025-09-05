@@ -1,9 +1,9 @@
 #!/usr/bin/env zsh
 #SBATCH --partition=main
-#SBATCH --cpus-per-task=32
-#SBATCH --mem=150GB
+#SBATCH --cpus-per-task=12
+#SBATCH --mem=100GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-6
+#SBATCH --array=1-5
 #SBATCH --output=/dev/null
 #SBATCH --job-name=hpo_amae_base_nes
 
@@ -11,8 +11,8 @@
 backbone="amae_base"
 dataset="nes"
 
-# Define the heads array
-heads=("prototypical_binarized_simple" "prototypical" "attentive" "efficient_probing" "linear" "mlp")
+# Define the heads array - only missing results for amae_base on NES
+heads=("attentive" "efficient_probing" "linear" "mlp" "prototypical")
 # Get the head for this array task
 head=${heads[$SLURM_ARRAY_TASK_ID]}
 
