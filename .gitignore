@@ -13,3 +13,5 @@ proto_w.py
 *.png
 *.ckpt
 /saved_models/
+/hsn
+*.pth

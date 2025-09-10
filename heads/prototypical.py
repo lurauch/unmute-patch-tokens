@@ -6,8 +6,6 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 
-
-
 class Prototypical_multi(nn.Module):
     def __init__(
         self,
@@ -137,6 +135,8 @@ class Prototypical_multi_binarized_simple(nn.Module):
         #return (x >= 0).float() * 2.0 - 1.0 + (x - x.detach())
 
     def forward(self, x):
+        if x.dim() == 2: #for cls-input
+            x = x[:, :, None, None]
         # binarise prototypes for similarity
         # during forward pass: binarized tensor of ±1
         # during backward gradients flow to the master copy tensor
@@ -155,7 +155,7 @@ class Prototypical_multi_binarized_simple(nn.Module):
         # top-k pooling: taking the mean of the k strongest hits
         pooled = act.topk(k, dim=-1).values.mean(-1)
         return self.linear(pooled)
-    
+
 class Prototypical_multi_binarized(nn.Module):
     """
     Multi-label friendly prototypical probe:

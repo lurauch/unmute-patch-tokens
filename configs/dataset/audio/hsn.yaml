@@ -9,7 +9,8 @@ hf_name: dbd-research-group/BirdSet
 hf_cache_path: ${paths.hf_cache_path}/hsn
 #save_to_disk_path: /home/lrauch/projects/birdMAE/data/HSN/HSN_processed_42_8fc39823e3ef9314
 save_to_disk_path: ${paths.hf_cache_path}/HSN/HSN_disk_64shot
-precache_path: ${paths.data_path}/precache/${.name}/${backbone.name}
+#precache_path: ${paths.data_path}/precache/${.name}/${backbone.name}
+precache_path: /home/lrauch/projects/prototypical/hsn/eat_base
 replications: 5
 mix_augment:  # added
   enabled: true

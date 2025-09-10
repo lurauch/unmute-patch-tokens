@@ -1,0 +1,7 @@
+name: prototypical_binarized_simple_cls
+use_patch_features: False
+lr_scheduler: CosineAnnealingLR
+scheduler_interval: step
+num_prototypes: 20
+dim: ${backbone.feature_dim}
+topk_k: 1

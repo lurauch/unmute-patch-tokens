@@ -619,17 +619,15 @@ def build_model(args, num_features, num_classes):
             num_classes=num_classes,
             topk_k=getattr(args.head, 'topk_k', 1),
         )
-    elif args.head.name == "prototypical_adaptive":
-        from heads.prototypical import ProtoBinAdaptive
-        head = ProtoBinAdaptive(
+    elif args.head.name == "prototypical_binarized_simple_cls":
+        from heads.prototypical import Prototypical_multi_binarized_simple
+        head = Prototypical_multi_binarized_simple(
             dim=num_features,
+            num_prototypes=args.head.num_prototypes,
             num_classes=num_classes,
-            max_prototypes_per_class=15,
-            learn_tau=True,
-            init_tau=0.07,
-            learn_alpha=True,
-            ste_clip=1.0,
+            topk_k=getattr(args.head, 'topk_k', 1),
         )
+
     else:
         raise NotImplementedError()
     

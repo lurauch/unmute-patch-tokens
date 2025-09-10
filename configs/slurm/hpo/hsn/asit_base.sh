@@ -3,7 +3,7 @@
 #SBATCH --cpus-per-task=12
 #SBATCH --mem=100GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-6
+#SBATCH --array=1-1
 #SBATCH --output=/dev/null
 #SBATCH --job-name=hpo_asit_base_hsn
 

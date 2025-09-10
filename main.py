@@ -9,7 +9,9 @@ from lightning.pytorch.loggers import MLFlowLogger
 from builder import build_dataset, build_model, flatten_cfg
 from data.datamodule import DataModule
 from datetime import datetime
+import torch
 
+torch.set_float32_matmul_precision("medium")
 @hydra.main(version_base=None, config_path="configs", config_name="probe_audio.yaml")
 def main(args):
     seed_everything(args.seed)

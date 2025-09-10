@@ -1,7 +1,7 @@
 defaults: 
-  - head: prototypical_binarized_simple
+  - head: prototypical_binarized_simple_cls
   - backbone: audio/eat_base
-  - dataset: audio/desed
+  - dataset: audio/urban_sed
   - optimization: null
   - experiment: null
   - paths: workstation
@@ -36,7 +36,7 @@ trainer:
   enable_checkpointing: False
   sanity_check: False
   num_sanity_val_steps: 0
-  enable_progress_bar: False
+  enable_progress_bar: true
 
 datamodule: 
   train_batch_size: 128
@@ -47,9 +47,9 @@ datamodule:
 
 optimizer: 
   name: AdamW
-  lr: 0.03314861618271489
-  prototype_lr: 0.03314861618271489
-  weight_decay:  4.912349823063512e-05
+  lr: 0.03569558365481402
+  prototype_lr: 0.03569558365481402
+  weight_decay:  2.3276378155504047e-05
 
 # optimizer: 
 #   name: AdamW
