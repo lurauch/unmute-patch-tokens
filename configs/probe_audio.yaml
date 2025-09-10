@@ -1,5 +1,5 @@
 defaults: 
-  - head: prototypical_binarized_simple_cls
+  - head: prototypical_binarized_simple
   - backbone: audio/eat_base
   - dataset: audio/urban_sed
   - optimization: null
