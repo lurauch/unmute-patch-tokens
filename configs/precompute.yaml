@@ -1,6 +1,6 @@
 defaults:
   - backbone: audio/eat_base
-  - dataset: audio/urban_sed
+  - dataset: audio/spass
   - paths: workstation
   - _self_
 

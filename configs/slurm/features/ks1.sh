@@ -2,10 +2,10 @@
 #SBATCH --partition=main
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=200G
-#SBATCH --array=1-6
+#SBATCH --gres=gpu:0
+#SBATCH --array=1-4
 #SBATCH --output=/dev/null
-#SBATCH --job-name=precompute_ks1
-#SBATCH --exclude=gpu-l40s-1
+#SBATCH --job-name=precompute_ks1_rest
 
 # Define variables for dynamic naming
 dataset="ks1"
@@ -15,7 +15,8 @@ dataset="ks1"
 #backbones=("beats_base_iter3" "beats_base_iter3_plus" "asit_base")
 #backbones=("amae_base_plus" "eat_base_plus" "sslam_base_plus")
 #backbones=("amae_base_plus" "amae_base" "asit_base" "beats_base_iter3" "beats_base_iter3_plus" "eat_base" "eat_base_plus" "sslam_base" "sslam_base_plus")
-backbones=("amae_base" "amae_base_plus" "eat_base" "eat_base_plus" "beats_base_iter3" "beats_base_iter3_plus")
+#backbones=("eat_base_plus" "amae_base" "amae_base_plus" "beats_base_iter3" "beats_base_iter3_plus")
+backbones=("asit_base", "dasheng_base", "sslam_base", "sslam_base_plus")
 #backbones=("amae_base_plus")
 # Get the backbone for this array task
 backbone=${backbones[$SLURM_ARRAY_TASK_ID]}

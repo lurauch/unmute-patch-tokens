@@ -1,6 +1,0 @@
-# @package _global_
-defaults: 
-  - override /head: prototypical_binarized
-  - override /backbone: eat_base
-  - override /dataset: urban_sed
-  - override /optimization: twoway_sobol
