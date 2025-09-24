@@ -84,7 +84,7 @@ def train_and_evaluate(cfg, trial, experiment_name, *, enable_pruning=True, run_
 
     datamodule = DataModule(
         train_dataset=train_ds,
-        val_dataset=test_ds,
+        val_dataset=val_ds,
         test_dataset=test_ds,
         train_batch_size=cfg.datamodule.train_batch_size,
         predict_batch_size=cfg.datamodule.predict_batch_size,

@@ -33,4 +33,4 @@ search_space:
     weight_decay: [1e-5, 5e-4]
 
 reeval_topk: 3
-reeval_seeds: [0,1,2]
+reeval_seeds: [0,1,2,3,4]

@@ -325,6 +325,11 @@ def build_dataset(args):
             load_ram=args.dataset.load_ram,
         )
 
+        val_ds = FeatureDataset.from_precache(
+            precache_path=available_splits["valid"],
+            load_ram=args.dataset.load_ram,
+        )
+
         test_ds = FeatureDataset.from_precache(
             precache_path=available_splits["test"],
             load_ram=args.dataset.load_ram,
@@ -332,7 +337,7 @@ def build_dataset(args):
         
         num_classes = len(train_ds.labels[0]) if len(train_ds.labels[0].shape) > 0 else int(max(train_ds.labels)) + 1
 
-        return train_ds, test_ds, num_classes
+        return train_ds, val_ds, test_ds, num_classes
 
     else:
         backbone = build_backbone(args)
@@ -364,14 +369,24 @@ def build_dataset(args):
                 name=args.backbone.name,
                 name_dataset=args.dataset.name,
                 )
+            val_ds = FeatureDataset(
+                backbone, 
+                data.val_dataset,
+                cache=args.dataset.cache_features, 
+                cache_dir=args.dataset.path, 
+                feature_map=args.dataset.feature_map, 
+                name=args.backbone.name,
+                name_dataset=args.dataset.name,
+                )
             num_classes = data.num_classes
 
         else:
             train_ds = data.train_dataset
+            val_ds = data.val_dataset
             test_ds = data.test_dataset
             num_classes = data.num_classes
 
-        return train_ds, test_ds, num_classes 
+        return train_ds, val_ds, test_ds, num_classes 
 
 
 def build_image_data(args):

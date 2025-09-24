@@ -22,7 +22,7 @@ def main(args):
 
     datamodule = DataModule( #TODO: rename
         train_dataset=train_ds,
-        val_dataset=test_ds,
+        val_dataset=val_ds,
         test_dataset=test_ds,
         train_batch_size=args.datamodule.train_batch_size,
         predict_batch_size=args.datamodule.predict_batch_size,
