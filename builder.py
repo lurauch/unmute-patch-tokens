@@ -787,7 +787,7 @@ def build_as20k_data(args, transforms):
 
     dataset.set_format("torch", columns=column_list, output_all_columns=False)
     dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, decode=True))
-    #dataset.save_to_disk(os.path.join("/mnt/work/lrauch/protopaper/data/hf_cache/as20k/as20k_disk"))
+    #dataset.save_to_disk(os.path.join("/mnt/work/anonymous/protopaper/data/hf_cache/as20k/as20k_disk"))
     return AS20K(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
 
 
@@ -831,7 +831,7 @@ def build_fsd50k_data(args, transforms):
     )
     dataset.set_format("torch", columns=column_list, output_all_columns=False)
     dataset = dataset.cast_column("audio", Audio(sampling_rate=args.backbone.sample_rate, decode=True))
-    #dataset.save_to_disk(os.path.join("/mnt/work/lrauch/protopaper/data/hf_cache/fsd50k/fsd50k_disk"))
+    #dataset.save_to_disk(os.path.join("/mnt/work/anonymous/protopaper/data/hf_cache/fsd50k/fsd50k_disk"))
     return FSD50K(dataset, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
 
 
@@ -851,7 +851,7 @@ def build_esc50_data(args, transforms):
         "test": test_dataset,
     })
     
-    #ds_dict.save_to_disk("/mnt/work/lrauch/protopaper/data/hf_cache/esc50/esc50_disk")
+    #ds_dict.save_to_disk("/mnt/work/anonymous/protopaper/data/hf_cache/esc50/esc50_disk")
     return ESC50(ds_dict, transforms=transforms, fallback_ffmpeg=args.paths.fallback_ffmpeg)
 
 

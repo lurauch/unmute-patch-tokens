@@ -4,17 +4,17 @@
 #SBATCH --mem=150GB
 #SBATCH --gres=gpu:1
 #SBATCH --job-name=hpo_spass_sequential
-#SBATCH --output=/mnt/work/lrauch/protopaper/logs/hpo/hpo_spass_sequential_%a.log
+#SBATCH --output=/mnt/work/anonymous/protopaper/logs/hpo/hpo_spass_sequential_%a.log
 #SBATCH --array=1-8
 
 echo "Setting Hugging Face cache environment..."
-export HF_HOME="/mnt/work/lrauch/protopaper/data/hf_cache"
+export HF_HOME="/mnt/work/anonymous/protopaper/data/hf_cache"
 echo "HF_HOME is set to: $HF_HOME"
 
 echo "Activating Conda environment..."
 source ~/.zshrc
 conda activate probing
-cd /mnt/home/lrauch/projects/prototypical
+cd /mnt/home/anonymous/projects/prototypical
 
 # Define arrays
 heads=("prototypical_binarized" "prototypical" "attentive" "convprobe" "efficient_probing" "linear" "linear_concat" "mlp")
@@ -44,7 +44,7 @@ for backbone in "${backbones[@]}"; do
 	scontrol update JobId=$SLURM_JOB_ID JobName="hpo_spass_${head}_${backbone}"
 
 	# EDIT: per-backbone log file
-	LOG_DIR="/mnt/work/lrauch/protopaper/logs/hpo"
+	LOG_DIR="/mnt/work/anonymous/protopaper/logs/hpo"
 	mkdir -p "$LOG_DIR"
 	LOG_FILE="${LOG_DIR}/hpo_spass_${head}_${backbone}_job${SLURM_JOB_ID}_task${SLURM_ARRAY_TASK_ID}.log"
 
@@ -54,7 +54,7 @@ for backbone in "${backbones[@]}"; do
 		dataset=audio/spass \
 		backbone=$backbone \
 		optimization=$optimization_config \
-		mlflow_uri=sqlite:////mnt/work/lrauch/protopaper/exps.db \
+		mlflow_uri=sqlite:////mnt/work/anonymous/protopaper/exps.db \
 		trainer.accelerator=gpu \
 		optimization.reset_study=false >> "$LOG_FILE" 2>&1
 

@@ -13,8 +13,8 @@ precache_path: ${paths.data_path}/precache/${.name}/${backbone.name}
 
 
 
-#/mnt/work/lrauch/protopaper/data/hf_cache/as20k/as20k_disk
-# /home/lrauch/projects/birdMAE/data/audioset_balanced/saved_to_disk
-# hf_cache_path: /home/lrauch/projects/birdMAE/data/audioset_balanced
+#/mnt/work/anonymous/protopaper/data/hf_cache/as20k/as20k_disk
+# /home/anonymous/projects/birdMAE/data/audioset_balanced/saved_to_disk
+# hf_cache_path: /home/anonymous/projects/birdMAE/data/audioset_balanced
 # save_to_disk_path: null
-# ontology_path: /home/lrauch/projects/birdMAE/data/audioset_ontology_custom527.json
+# ontology_path: /home/anonymous/projects/birdMAE/data/audioset_ontology_custom527.json

@@ -22,7 +22,7 @@ backbone=${backbones[$SLURM_ARRAY_TASK_ID]}
 
 # Set dynamic job name and output log
 job_name="precompute_${dataset}_${backbone}"
-log_path="/mnt/work/lrauch/protopaper/logs/precompute/${job_name}.log"
+log_path="/mnt/work/anonymous/protopaper/logs/precompute/${job_name}.log"
 
 
 # Redirect output to the dynamic log file
@@ -31,10 +31,10 @@ exec > "$log_path" 2>&1
 echo "Setting Hugging Face cache environment..."
 
 # This path is the same as in your paths/cluster.yaml
-export HF_HOME="/mnt/work/lrauch/protopaper/data/hf_cache"
+export HF_HOME="/mnt/work/anonymous/protopaper/data/hf_cache"
 
 # Explicitly set the models cache path, which you had as a separate variable
-export TRANSFORMERS_CACHE="/mnt/work/lrauch/protopaper/models"
+export TRANSFORMERS_CACHE="/mnt/work/anonymous/protopaper/models"
 
 mkdir -p "$HF_HOME"
 mkdir -p "$TRANSFORMERS_CACHE"
@@ -45,7 +45,7 @@ echo "TRANSFORMERS_CACHE is set to: $TRANSFORMERS_CACHE"
 echo "Activating Conda environment..."
 source ~/.zshrc
 conda activate probing
-cd /mnt/home/lrauch/projects/prototypical
+cd /mnt/home/anonymous/projects/prototypical
 
 echo "Running feature precomputation for:"
 echo "Dataset: $dataset"

@@ -18,21 +18,21 @@ head=${heads[$SLURM_ARRAY_TASK_ID]}
 
 # Set dynamic log path
 job_name="hpo_${head}_${backbone}_${dataset}"
-log_path="/mnt/work/lrauch/protopaper/logs/hpo/uhh/${job_name}.log"
+log_path="/mnt/work/anonymous/protopaper/logs/hpo/uhh/${job_name}.log"
 
-mkdir -p "/mnt/work/lrauch/protopaper/logs/hpo/uhh"
+mkdir -p "/mnt/work/anonymous/protopaper/logs/hpo/uhh"
 
 # Redirect output to the dynamic log file
 exec > "$log_path" 2>&1
 
 echo "Setting Hugging Face cache environment..."
-export HF_HOME="/mnt/work/lrauch/protopaper/data/hf_cache"
+export HF_HOME="/mnt/work/anonymous/protopaper/data/hf_cache"
 echo "HF_HOME is set to: $HF_HOME"
 
 echo "Activating Conda environment..."
 source ~/.zshrc
 conda activate probing
-cd /mnt/home/lrauch/projects/prototypical
+cd /mnt/home/anonymous/projects/prototypical
 
 if [[ $head == *prototypical* ]]; then
 	optimization_config="slurm_twoway_sobol_prot"
@@ -54,7 +54,7 @@ PY_ARGS=(
     dataset=audio/$dataset
     backbone=audio/$backbone
     optimization=$optimization_config
-    mlflow_uri=sqlite:////mnt/work/lrauch/protopaper/exps.db
+    mlflow_uri=sqlite:////mnt/work/anonymous/protopaper/exps.db
     trainer.accelerator=gpu
     trainer.logger=null
     optimization.reset_study=true

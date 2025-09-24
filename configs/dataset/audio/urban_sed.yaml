@@ -5,7 +5,7 @@ num_workers: 0
 feature_map: True
 load_ram: True
 columns: ["audio", "labels"]
-hf_name: lrauch/urban-sed
+hf_name: anonymous/urban-sed
 hf_cache_path: ${paths.hf_cache_path}/urban-sed
 save_to_disk_path: null
 precache_path: ${paths.data_path}/precache/${.name}/${backbone.name}

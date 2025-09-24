@@ -13,6 +13,6 @@ precache_path: ${paths.data_path}/precache/${.name}/${backbone.name}
 
 #ontology_path: ${paths.data_path}/as20k/audioset_ontology_custom527.json
 
-#/mnt/work/lrauch/protopaper/data/hf_cache/fsd50k/fsd50k_disk
-#hf_cache_path: /mnt/lrauch/datasets/FSD50k
-#/mnt/work/lrauch/protopaper/data/hf_cache/fsd50k/fsd50k_disk
+#/mnt/work/anonymous/protopaper/data/hf_cache/fsd50k/fsd50k_disk
+#hf_cache_path: /mnt/anonymous/datasets/FSD50k
+#/mnt/work/anonymous/protopaper/data/hf_cache/fsd50k/fsd50k_disk
