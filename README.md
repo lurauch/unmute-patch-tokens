@@ -184,3 +184,52 @@ python main.py \
   optimizer.weight_decay=0.0 \
   seed=42
 ```
+
+
+
+## Path Configuration
+
+**Important**: Before running any experiments, you must configure the paths in `configs/paths/` to match your system setup.
+
+### Available Path Configurations
+
+The repository includes two path configurations:
+
+#### `configs/paths/workstation.yaml` (Local Development)
+```yaml
+base: /home/datasets
+data_path: ${.base}
+model_path: ${.base}/models
+hf_cache_path: ${.base}/hf_cache
+results_path: ${.base}/results_protopaper
+fallback_ffmpeg: false
+```
+
+#### `configs/paths/cluster.yaml` (Cluster/Server Environment)
+```yaml
+base: /mnt/work/anonymous/protopaper
+data_path: ${.base}/data
+model_path: ${.base}/models
+hf_cache_path: ${.base}/data/hf_cache
+results_path: ${.base}/results
+fallback_ffmpeg: true
+```
+
+### Customizing Paths
+
+1. **Choose the appropriate config** for your environment:
+   - Use `paths=workstation` for local development
+   - Use `paths=cluster` for cluster/server environments
+
+2. **Modify the path files** to match your system:
+   - Edit `configs/paths/workstation.yaml` or `configs/paths/cluster.yaml`
+   - Update the `base` path to your desired root directory
+   - Ensure all subdirectories are accessible and have sufficient storage
+
+3. **Path Descriptions**:
+   - `base`: Root directory for all data and models
+   - `data_path`: Location for datasets and cached features
+   - `model_path`: Directory for storing backbone model checkpoints
+   - `hf_cache_path`: Hugging Face cache directory for models and datasets
+   - `results_path`: Output directory for HPO results and logs
+   - `fallback_ffmpeg`: Enable FFmpeg fallback for audio processing (useful on clusters)
