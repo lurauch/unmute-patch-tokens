@@ -1,7 +1,0 @@
-wget --progress=bar:force \                            
-     -O annotations_trainval2014.zip \
-     http://images.cocodataset.org/annotations/annotations_trainval2014.zip
-
-
-annotations unzip annotations_trainval2014.zip                     
-annotations mv instances_val2014.json instances_validation2014.json

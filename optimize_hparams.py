@@ -34,7 +34,6 @@ from builder import (
 )
 
 # HPO objective (Stage A)
-# -----------------------------
 def objective(trial, base_cfg, experiment_name):
     """Define the objective function for Optuna optimization."""
     search_space = base_cfg.optimization.search_space
@@ -43,10 +42,8 @@ def objective(trial, base_cfg, experiment_name):
     lr = trial.suggest_float("optimizer.lr", *search_space.optimizer.lr, log=True)
     weight_decay = trial.suggest_float("optimizer.weight_decay", *search_space.optimizer.weight_decay, log=True)
 
-    # IMPORTANT: isolate trial config to avoid cross-trial mutation
     cfg = copy.deepcopy(base_cfg)
 
-    # Apply trial params
     cfg.optimizer.lr = lr
     cfg.optimizer.weight_decay = weight_decay
 
@@ -74,9 +71,7 @@ def objective(trial, base_cfg, experiment_name):
         raise optuna.TrialPruned()
 
 
-# -----------------------------
 # Train/Eval (pruned or full)
-# -----------------------------
 def train_and_evaluate(cfg, trial, experiment_name, *, enable_pruning=True, run_name=None):
     """Train model and return validation metric."""
     seed_everything(cfg.seed)
@@ -164,9 +159,7 @@ def train_and_evaluate(cfg, trial, experiment_name, *, enable_pruning=True, run_
             torch.cuda.empty_cache()
 
 
-# -----------------------------
 # MLflow experiment helper
-# -----------------------------
 def get_or_create_experiment(experiment_name, tracking_uri):
     """Simple and reliable experiment creation."""
     mlflow.set_tracking_uri(tracking_uri)
@@ -188,7 +181,6 @@ def get_or_create_experiment(experiment_name, tracking_uri):
 
 
 # Stage-B utilities
-# -----------------------------
 def _save_topk_params(study, out_path, topk=5):
     completed = [t for t in study.trials if t.state == TrialState.COMPLETE]
     completed = sorted(completed, key=lambda t: t.value, reverse=True)
@@ -244,7 +236,6 @@ def _reeval_topk(top_trials, base_cfg, experiment_name, seeds=(0, 1, 2)):
 
 
 # Main optimize() with Stage A + B
-# -----------------------------
 @hydra.main(version_base=None, config_path="configs", config_name="probe_audio")
 def optimize(cfg):
     """Main optimization function."""
@@ -299,12 +290,11 @@ def optimize(cfg):
                     pass
             print(f"[optuna] Reset: removed journal files for '{study_tag}'")
 
-        # Use new JournalFileBackend (Optuna v4+)
         storage = JournalStorage(JournalFileBackend(journal_path))
         storage_desc = f"JournalStorage(file={journal_path})"
 
     elif backend == "sqlite":
-        sqlite_path = cfg.optimization.storage_path  # e.g., /.../optuna_experiments.db
+        sqlite_path = cfg.optimization.storage_path  
         sqlite_url = f"sqlite:///{sqlite_path}"
         storage = RDBStorage(url=sqlite_url)
         storage_desc = f"RDBStorage(url={sqlite_url})"
@@ -314,7 +304,6 @@ def optimize(cfg):
                 optuna.delete_study(study_name=cfg.optimization.study_name, storage=storage)  # noqa
             except Exception:
                 pass
-            # Optionally nuke file to be sure (dangerous if shared!):
             try:
                 if os.path.exists(sqlite_path):
                     os.remove(sqlite_path)
@@ -323,7 +312,7 @@ def optimize(cfg):
                 pass
 
     elif backend == "postgres":
-        rdb_uri = cfg.optimization.rdb_uri  # e.g., postgresql://USER:PASS@HOST:5432/optuna
+        rdb_uri = cfg.optimization.rdb_uri  
         storage = RDBStorage(url=rdb_uri)
         storage_desc = f"RDBStorage(url={rdb_uri})"
 
@@ -348,7 +337,6 @@ def optimize(cfg):
         pruner=pruner,
     )
 
-    # ----- Stage A: HPO -----
     study.optimize(
         lambda trial: objective(trial, cfg, experiment_name),
         n_trials=cfg.optimization.n_trials,
@@ -357,7 +345,6 @@ def optimize(cfg):
         gc_after_trial=False
     )
 
-    # Print stats
     try:
         print("Study statistics:")
         print(f"  Number of finished trials: {len(study.trials)}")
@@ -373,7 +360,6 @@ def optimize(cfg):
         print(f"Could not access best trial: {e}")
         print("This usually means no trials have completed successfully yet.")
 
-    # Persist Stage-A table
     try:
         out_csv = f"optuna_results_{cfg.dataset.name}.csv"
         study.trials_dataframe().to_csv(out_csv, index=False)
@@ -381,7 +367,6 @@ def optimize(cfg):
     except Exception as e:
         print(f"Warning: failed to write trials dataframe: {e}")
 
-    # ----- Stage B: top-k multi-seed re-eval -----
     topk = getattr(cfg.optimization, "reeval_topk", 3)
     seeds = tuple(getattr(cfg.optimization, "reeval_seeds", [0, 1, 2]))
 

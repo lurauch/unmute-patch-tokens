@@ -1,7 +1,7 @@
 defaults: 
   - head: prototypical_binarized_simple
-  - backbone: audio/eat_base
-  - dataset: audio/spass
+  - backbone: audio/eat_base_plus
+  - dataset: audio/urban_sed
   - optimization: null
   - experiment: null
   - paths: workstation
@@ -47,14 +47,25 @@ datamodule:
 
 optimizer: 
   name: AdamW
-  lr: 0.05044666819577444
-  prototype_lr: 0.05044666819577444
-  weight_decay: 0.00030661878175865226
+  lr: 0.038682684422733024
+  prototype_lr: 0.038682684422733024
+  weight_decay: 7.072037484709537e-05
 
 # optimizer: 
 #   name: AdamW
 #   lr: 0.0002384730707368715
 #   weight_decay: 0.00028430485872149857
+
+# att: 
+#       "optimizer.lr": 0.00037721863352509677,
+#       "optimizer.weight_decay": 2.0823650968103583e-05
+# prot: 
+#     "rank": 1,
+#     "base_trial": 37,
+#     "params": {
+#       "optimizer.lr": 0.038682684422733024,
+#       "optimizer.weight_decay": 7.072037484709537e-05
+#     },
 
 
 #base
