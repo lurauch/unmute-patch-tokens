@@ -8,7 +8,7 @@ pip install -r requirements.txt
 
 ## Overview
 
-The workflow consists of three main stages:
+The workflow consists of three main steps:
 1. **Embedding computation**: Extract and cache features from backbone models. While our caching method allows this to be done on-the-fly, we found it more practical to separate this step when running on Slurm.
 2. **Hyperparameter optimization (HPO)**: Use Optuna to find best hyperparameters. 
 3. **Final training**: Train models with optimized hyperparameters.
