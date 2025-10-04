@@ -72,13 +72,6 @@ class _Dopanim(Dataset):
     transforms : "auto" or torch.nn.Module, default="auto"
         Transforms for the samples, where "auto" used pre-defined transforms fitting the respective version.
 
-    References
-    ----------
-    [1] Herde, M., Huseljic, D., Rauch, L., & Sick, B. (2024) dopanim: A Dataset of Doppelganger Animals with Noisy
-        Annotations from Multiple Humans. In NeurIPS: D & B Track.
-    [2] Herde, M., Huseljic, D., Rauch, L., & Sick, B. (2024). dopanim: A Dataset of Doppelganger Animals with Noisy
-        Annotations from Multiple Humans [Data set]. Zenodo. https://doi.org/10.5281/zenodo.11479589
-    """
 
     base_folder = "dopanim_14016659"
     url = "https://zenodo.org/api/records/14016659/files-archive"

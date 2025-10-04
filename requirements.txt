@@ -10,7 +10,6 @@ scikit-learn==1.7.0
 torch==2.7.1
 torchvision==0.22.1
 torchaudio==2.7.1
-# (these nvidia-* wheels will be auto-installed as deps if needed)
 
 lightning==2.5.2
 lightning-utilities==0.14.3
