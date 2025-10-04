@@ -9,15 +9,12 @@ pip install -r requirements.txt
 ## Overview
 
 The workflow consists of three main stages:
-1. **Feature precomputation**: Extract and cache features from backbone models. While this can also be done on-the-fly with caching, it is easier manage with precomputed features and respective paths when working on a cluster.
-2. **Hyperparameter Optimization**: Use Optuna to find optimal hyperparameters
-3. **Final Training**: Train models with optimized hyperparameters across multiple seeds
-
+1. **Embedding computation**: Extract and cache features from backbone models. While our caching method allows this to be done on-the-fly, we found it more practical to separate this step when running on Slurm.
+2. **Hyperparameter optimization (HPO)**: Use Optuna to find best hyperparameters. 
+3. **Final training**: Train models with optimized hyperparameters.
 
 
 ## Stage 1: Feature Precomputation
-
-### Purpose
 Pre-extract features from backbone models to speed up hyperparameter optimization by avoiding repeated feature extraction during HPO trials.
 
 ### Usage
@@ -26,7 +23,7 @@ Pre-extract features from backbone models to speed up hyperparameter optimizatio
 ```bash
 python precompute_features.py \
   paths=cluster \
-  backbone=audio/amae_base \
+  backbone=audio/eat_base \
   dataset=audio/as20k
 ```
 
