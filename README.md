@@ -2,7 +2,7 @@
 
 ## Setup
 ```
-conda create -n probing-v1 python=3.11.9 -y
+conda create -n probing python=3.11.9 -y
 pip install -r requirements.txt
 ```
 
