@@ -664,24 +664,6 @@ def build_model(args, num_features, num_classes):
                 num_labels=num_classes,
                 average="macro"
             ),
-            # "f1": F1Score(
-            #     task="multilabel",
-            #     num_labels=num_classes,
-            #     average="macro",
-            #     threshold=0.5,
-            # ),
-            # "precision": Precision(
-            #     task="multilabel",
-            #     num_labels=num_classes,
-            #     average="macro",
-            #     threshold=0.5,
-            # ),
-            # "recall": Recall(
-            #     task="multilabel",
-            #     num_labels=num_classes,
-            #     average="macro",
-            #     threshold=0.5,
-            # ),
         }
 
         loss = AsymmetricLossMultiLabel()

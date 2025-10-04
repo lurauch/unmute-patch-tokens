@@ -37,7 +37,7 @@ def main(args):
 
     callbacks = [
         RichProgressBar(),
-        RichModelSummary(max_depth=-1)
+        RichModelSummary(max_depth=1)
     ]
 
     save_ckpt = getattr(args, 'save_checkpoint', False)

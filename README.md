@@ -13,6 +13,7 @@ The workflow consists of three main steps:
 2. **Hyperparameter optimization (HPO)**: Use Optuna to find best hyperparameters. 
 3. **Final training**: Train models with optimized hyperparameters.
 
+> Note: Before running the workflow, make sure to adjust the `data_path` in the `paths/cluster.yaml` or `paths/local.yaml` file to the path where you want to store the data etc. 
 
 ## Stage 1: Feature Precomputation
 Pre-extract features from backbone models to speed up hyperparameter optimization by avoiding repeated feature extraction during HPO trials.
@@ -24,7 +25,7 @@ Pre-extract features from backbone models to speed up hyperparameter optimizatio
 python precompute_features.py \
   paths=cluster \
   backbone=audio/eat_base \
-  dataset=audio/as20k
+  dataset=audio/urban_sed
 ```
 
 #### Batch Processing with SLURM

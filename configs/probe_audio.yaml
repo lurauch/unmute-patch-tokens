@@ -1,5 +1,5 @@
 defaults: 
-  - head: prototypical_binarized_simple
+  - head: convprobe
   - backbone: audio/eat_base_plus
   - dataset: audio/urban_sed
   - optimization: null
