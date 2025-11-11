@@ -72,7 +72,8 @@ def main(args):
         precision=args.trainer.precision,
         logger=logger,
         enable_checkpointing=save_ckpt,
-        callbacks=callbacks
+        callbacks=callbacks,
+        num_sanity_val_steps=0
     )
 
     trainer.fit(

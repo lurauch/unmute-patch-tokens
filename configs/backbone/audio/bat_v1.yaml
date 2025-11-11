@@ -1,0 +1,8 @@
+name: bat_v1
+size: base
+feature_dim: 768
+sample_rate: 16_000
+target_length: 1_024
+# norm_mean: -4.268
+# norm_std: 4.569
+ckpt_path: /home/lrauch/bat_base_v1_audioset_epoch30.ckpt

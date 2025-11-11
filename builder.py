@@ -12,7 +12,7 @@ from torchmetrics import Accuracy, AveragePrecision, F1Score, Precision, Recall
 
 from datasets import ClassLabel, Sequence, load_dataset, Audio, load_from_disk, DatasetDict
 
-from data.utils import FeatureDataset, DinoTransforms, EATTransforms, BEATsTransforms, ASiTTransforms, DashengTransforms
+from data.utils import FeatureDataset, DinoTransforms, EATTransforms, BEATsTransforms, ASiTTransforms, DashengTransforms,BATTransforms
 
 from data.cifar10 import CIFAR10
 from data.dopanim import Dopanim
@@ -57,7 +57,7 @@ audio_multiclass_datasets = ["esc50", "ks1", "ks2"]
 audio_multilabel_datasets = ["as-20k", "fsd50k", "desed", "urban-sed", "spass", "hsn", "nbp", "nes", "per", "pow", "sne", "ssw", "uhh"]
 audio_multilabel_birdset = ["hsn", "nbp", "nes", "per", "pow", "sne", "ssw", "uhh"]
 
-audio_models = ["eat", "sslam", "amae", "beats", "asit", "dasheng"]
+audio_models = ["eat", "sslam", "amae", "beats", "asit", "dasheng", "bat_v1", "bat_v0"]
 
 def build_backbone(args):  
     if "dinov2" in args.backbone.name:
@@ -287,6 +287,51 @@ def build_backbone(args):
         print(f"Unexpected keys: {len(unexpected_keys)}")
         
         backbone = model.eval()
+
+    elif args.backbone.name == "bat_v1":
+        from backbones.bat.vit import ViT
+        from backbones.bat.vit import load_bat_audioset_pretrained_state
+        
+        model = ViT(
+            input_shape=(1024, 128),
+            patch_size=(16, 16),
+            dim=768,
+            depth=12,
+            num_heads=12,
+            mlp_ratio=4,
+            qkv_bias=True,
+            drop_path_rate=0.,
+            pos_trainable=False,
+            layer_norm_first=False,
+            use_rope=True,
+            pre_norm=True
+        )
+
+        model = load_bat_audioset_pretrained_state(model, args.backbone.ckpt_path)
+        backbone = model.eval()
+    
+    elif args.backbone.name == "bat_v0":
+        from backbones.bat.vit import ViT
+        from backbones.bat.vit import load_bat_audioset_pretrained_state
+
+        model = ViT(
+            input_shape=(1024, 128),
+            patch_size=(16, 16),
+            dim=768,
+            depth=12,
+            num_heads=12,
+            mlp_ratio=4,
+            qkv_bias=True,
+            drop_path_rate=0.,
+            pos_trainable=False,
+            layer_norm_first=False,
+            use_rope=False,
+            pre_norm=True
+        )
+
+        model = load_bat_audioset_pretrained_state(model, args.backbone.ckpt_path)
+        backbone = model.eval()
+
     else: 
         raise NotImplementedError(f"Backbone {args.backbone.name} not implemented")
     return backbone
@@ -425,6 +470,11 @@ def build_audio_data(args):
             )
         elif "dasheng" in args.backbone.name:
             transforms = DashengTransforms(
+                target_length=args.backbone.target_length,
+                sample_rate=args.backbone.sample_rate,
+            )
+        elif "bat_v1" in args.backbone.name or "bat_v0" in args.backbone.name: 
+            transforms = BATTransforms(
                 target_length=args.backbone.target_length,
                 sample_rate=args.backbone.sample_rate,
             )
