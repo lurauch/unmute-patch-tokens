@@ -156,6 +156,39 @@ class Prototypical_multi_binarized_simple(nn.Module):
         pooled = act.topk(k, dim=-1).values.mean(-1)
         return self.linear(pooled)
 
+class Prototypical_multi_simple(nn.Module):
+    def __init__(self, dim, num_prototypes, num_classes, topk_k=1):
+        super().__init__()
+        self.num_classes = num_classes
+        self.num_prototypes_per_class = num_prototypes
+        self.num_prototypes_total = num_prototypes * num_classes
+        self.topk_k = topk_k
+
+        # real‑valued weights: binarised on‑the‑fly
+        # 1x1 convolutional kernels 
+        self.prototype_vectors = nn.Parameter(torch.randn(
+            self.num_prototypes_total, dim, 1, 1) * 0.02)
+
+        self.linear = nn.Linear(self.num_prototypes_total, num_classes)
+
+    def forward(self, x):
+        if x.dim() == 2: #for cls-input
+            x = x[:, :, None, None]
+        
+        # standard cosine similarity (activation) - NO BINARIZATION
+        x_norm = F.normalize(x, dim=1)
+        p_norm = F.normalize(self.prototype_vectors, dim=1)  # directly normalize, no _binarise()
+        act = F.conv2d(x_norm, p_norm)              # (B, P, H, W)
+
+        # pooling & classification as before
+        B, P, _, _ = act.shape
+        act = act.view(B, P, -1)
+        k = self.topk_k if self.training else 1
+
+        # top-k pooling: taking the mean of the k strongest hits
+        pooled = act.topk(k, dim=-1).values.mean(-1)
+        return self.linear(pooled)
+        
 class Prototypical_multi_binarized(nn.Module):
     """
     Multi-label friendly prototypical probe:

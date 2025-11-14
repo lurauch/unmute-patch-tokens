@@ -1,5 +1,5 @@
 defaults: 
-  - head: prototypical_binarized_simple
+  - head: prototypical_simple
   - backbone: audio/eat_base
   - dataset: audio/as20k
   - optimization: null

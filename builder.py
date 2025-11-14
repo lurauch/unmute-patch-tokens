@@ -12,7 +12,7 @@ from torchmetrics import Accuracy, AveragePrecision, F1Score, Precision, Recall
 
 from datasets import ClassLabel, Sequence, load_dataset, Audio, load_from_disk, DatasetDict
 
-from data.utils import FeatureDataset, DinoTransforms, EATTransforms, BEATsTransforms, ASiTTransforms, DashengTransforms,BATTransforms
+from data.utils import FeatureDataset, DinoTransforms, EATTransforms, BEATsTransforms, ASiTTransforms, DashengTransforms
 
 from data.cifar10 import CIFAR10
 from data.dopanim import Dopanim
@@ -677,12 +677,20 @@ def build_model(args, num_features, num_classes):
             num_classes=num_classes,
             topk_k=getattr(args.head, 'topk_k', 1),
         )
+    elif args.head.name == "prototypical_simple":
+        from heads.prototypical import Prototypical_multi_simple
+        head = Prototypical_multi_simple(
+            dim=num_features,
+            num_prototypes=args.head.num_prototypes,
+            num_classes=num_classes,
+            topk_k=getattr(args.head, 'topk_k', 1),
+        )
 
     else:
         raise NotImplementedError()
     
 
-    if args.head.name == "prototypical" or args.head.name == "prototypical_binarized" or args.head.name == "prototypical_binarized_simple":
+    if "prototypical" in args.head.name:
          param_groups = [
             {'params': [p for n, p in head.named_parameters() if 'prototype_vectors' in n], 
              'lr': args.optimizer.prototype_lr},
