@@ -14,7 +14,7 @@ dataset="esc50"
 
 # Define the heads and prototype numbers
 heads=("prototypical_binarized_simple" "prototypical_simple")
-num_protos=(1 5 20)
+num_protos=(1 5 10)
 
 # Calculate which head and num_proto for this array task
 # 6 total combinations: task 1-3 = first head with 1,5,20 protos; task 4-6 = second head with 1,5,20 protos
