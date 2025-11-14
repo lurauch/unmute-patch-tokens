@@ -685,6 +685,13 @@ def build_model(args, num_features, num_classes):
             num_classes=num_classes,
             topk_k=getattr(args.head, 'topk_k', 1),
         )
+    elif args.head.name == "linear_preserve":
+        from heads.linear_preserve import LinearPreserve
+        head = LinearPreserve(
+            in_features=num_features,
+            out_features=num_classes,
+            num_freq_patches=8,
+        )
 
     else:
         raise NotImplementedError()

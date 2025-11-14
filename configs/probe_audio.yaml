@@ -1,5 +1,5 @@
 defaults: 
-  - head: prototypical_simple
+  - head: linear_preserve
   - backbone: audio/eat_base
   - dataset: audio/as20k
   - optimization: null
