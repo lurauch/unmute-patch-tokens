@@ -1,14 +1,15 @@
 #!/usr/bin/env zsh
 #SBATCH --partition=main
-#SBATCH --cpus-per-task=16
-#SBATCH --mem=150GB
+#SBATCH --cpus-per-task=4
+#SBATCH --mem=120GB
 #SBATCH --gres=gpu:1
 #SBATCH --array=1-6
 #SBATCH --output=/dev/null
-#SBATCH --job-name=ablate_as20k
+#SBATCH --job-name=ablate_as20k_beats_base
+#SBATCH --time=2-15:00:00
 
 # Define variables for dynamic naming
-backbone="eat_base"
+backbone="beats_base"
 dataset="as20k"
 
 # Define the heads and prototype numbers
@@ -25,9 +26,9 @@ n_proto=${num_protos[$proto_idx]}
 
 # Set dynamic log path INCLUDING num_prototypes in the name
 job_name="hpo_${head}_${backbone}_${dataset}_p${n_proto}"
-log_path="/mnt/work/lrauch/protopaper/logs/hpo/as20k/ablate/${job_name}.log"
+log_path="/mnt/work/lrauch/protopaper/logs/hpo/as20k/ablate2/${job_name}.log"
 
-mkdir -p "/mnt/work/lrauch/protopaper/logs/hpo/as20k/ablate"
+mkdir -p "/mnt/work/lrauch/protopaper/logs/hpo/as20k/ablate2"
 
 # Redirect output to the dynamic log file
 exec > "$log_path" 2>&1
@@ -63,8 +64,10 @@ PY_ARGS=(
     trainer.logger=null
     optimization.reset_study=true
     head.num_prototypes=$n_proto
-    optimization.experiment_name="HPO_${dataset}_${backbone}_${head}_p${n_proto}"
+    optimization.experiment_name="HPO_${dataset}_${backbone}_${head}_p${n_proto}_ablate"
+    optimization.study_name="HPO_${dataset}_${backbone}_${head}_p${n_proto}_ablate"
 )
 python optimize_hparams.py "${PY_ARGS[@]}"
 
 echo "Completed optimization for head: $head with $n_proto prototypes"
+
