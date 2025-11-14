@@ -1,7 +1,7 @@
 defaults: 
-  - head: convprobe
-  - backbone: audio/eat_base_plus
-  - dataset: audio/urban_sed
+  - head: prototypical_binarized_simple
+  - backbone: audio/eat_base
+  - dataset: audio/as20k
   - optimization: null
   - experiment: null
   - paths: workstation
@@ -47,9 +47,9 @@ datamodule:
 
 optimizer: 
   name: AdamW
-  lr: 0.038682684422733024
-  prototype_lr: 0.038682684422733024
-  weight_decay: 7.072037484709537e-05
+  lr: 0.00710784776688754
+  prototype_lr: 0.00710784776688754
+  weight_decay: 0.00016639286155292215
 
 # optimizer: 
 #   name: AdamW

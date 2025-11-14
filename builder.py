@@ -682,7 +682,7 @@ def build_model(args, num_features, num_classes):
         raise NotImplementedError()
     
 
-    if args.head.name == "prototypical" or args.head.name == "prototypical_binarized":
+    if args.head.name == "prototypical" or args.head.name == "prototypical_binarized" or args.head.name == "prototypical_binarized_simple":
          param_groups = [
             {'params': [p for n, p in head.named_parameters() if 'prototype_vectors' in n], 
              'lr': args.optimizer.prototype_lr},
