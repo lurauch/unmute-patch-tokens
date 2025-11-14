@@ -9,7 +9,7 @@
 #SBATCH --time=2-15:00:00
 
 # Define variables for dynamic naming
-backbone="beats_base"
+backbone="beats_base_iter3"
 dataset="as20k"
 
 # Define the heads and prototype numbers
