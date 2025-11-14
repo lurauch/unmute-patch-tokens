@@ -1,6 +1,6 @@
 #!/usr/bin/env zsh
 #SBATCH --partition=main
-#SBATCH --cpus-per-task=32
+#SBATCH --cpus-per-task=16
 #SBATCH --mem=150GB
 #SBATCH --gres=gpu:1
 #SBATCH --array=1-6
@@ -25,9 +25,9 @@ n_proto=${num_protos[$proto_idx]}
 
 # Set dynamic log path INCLUDING num_prototypes in the name
 job_name="hpo_${head}_${backbone}_${dataset}_p${n_proto}"
-log_path="/mnt/work/lrauch/protopaper/logs/hpo/as20k/${job_name}.log"
+log_path="/mnt/work/lrauch/protopaper/logs/hpo/as20k/ablate/${job_name}.log"
 
-mkdir -p "/mnt/work/lrauch/protopaper/logs/hpo/as20k"
+mkdir -p "/mnt/work/lrauch/protopaper/logs/hpo/as20k/ablate"
 
 # Redirect output to the dynamic log file
 exec > "$log_path" 2>&1
@@ -61,12 +61,10 @@ PY_ARGS=(
     mlflow_uri=sqlite:////mnt/work/lrauch/protopaper/exps.db
     trainer.accelerator=gpu
     trainer.logger=null
-    optimization.reset_study=false
+    optimization.reset_study=true
     head.num_prototypes=$n_proto
-    # Override experiment_name to include head and num_prototypes
     optimization.experiment_name="HPO_${dataset}_${backbone}_${head}_p${n_proto}"
 )
-
 python optimize_hparams.py "${PY_ARGS[@]}"
 
 echo "Completed optimization for head: $head with $n_proto prototypes"
