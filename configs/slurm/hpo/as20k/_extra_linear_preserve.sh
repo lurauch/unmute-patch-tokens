@@ -58,6 +58,8 @@ PY_ARGS=(
     optimization.reset_study=true
     datamodule.num_workers=8
     datamodule.pin_memory=True
+    trainer.num_nodes=1
+    trainer.devices=1
 )
 
 python optimize_hparams.py "${PY_ARGS[@]}"
