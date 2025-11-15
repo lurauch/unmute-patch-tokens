@@ -14,7 +14,6 @@ dataset="urban_sed"
 
 # Define the backbones array (extracted from all the .sh files in the directory)
 backbones=("amae_base" "asit_base" "beats_base_iter3" "beats_base_plus" "eat_base_plus" "sslam_base" "sslam_base_plus")
-#backbones=("eat_base")
 # Get the backbone for this array task
 backbone=${backbones[$SLURM_ARRAY_TASK_ID]}
 

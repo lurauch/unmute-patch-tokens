@@ -272,7 +272,8 @@ def optimize(cfg):
     )
 
     backend = getattr(cfg.optimization, "storage_backend", "journal").lower()
-    study_tag = f"{cfg.dataset.name}_{cfg.backbone.name}_{cfg.head.name}"
+    #study_tag = f"{cfg.dataset.name}_{cfg.backbone.name}_{cfg.head.name}"
+    study_tag = cfg.optimization.study_name.replace("/", "_").replace(" ", "_")
     
     if backend == "journal":
         journal_dir = getattr(cfg.optimization, "journal_dir",

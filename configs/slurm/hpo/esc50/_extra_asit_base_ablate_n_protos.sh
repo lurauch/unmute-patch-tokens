@@ -1,6 +1,6 @@
 #!/usr/bin/env zsh
 #SBATCH --partition=main
-#SBATCH --cpus-per-task=4
+#SBATCH --cpus-per-task=12
 #SBATCH --mem=120GB
 #SBATCH --gres=gpu:1
 #SBATCH --array=1-6
@@ -66,6 +66,8 @@ PY_ARGS=(
     head.num_prototypes=$n_proto
     optimization.experiment_name="HPO_${dataset}_${backbone}_${head}_p${n_proto}_ablate"
     optimization.study_name="HPO_${dataset}_${backbone}_${head}_p${n_proto}_ablate"
+    datamodule.num_workers=8
+    datamodule.pin_memory=True
 )
 python optimize_hparams.py "${PY_ARGS[@]}"
 
