@@ -12,7 +12,7 @@ from torchmetrics import Accuracy, AveragePrecision, F1Score, Precision, Recall
 
 from datasets import ClassLabel, Sequence, load_dataset, Audio, load_from_disk, DatasetDict
 
-from data.utils import FeatureDataset, DinoTransforms, EATTransforms, BEATsTransforms, ASiTTransforms, DashengTransforms
+from data.utils import FeatureDataset, DinoTransforms, EATTransforms, BEATsTransforms, ASiTTransforms, DashengTransforms, MSMMAETransforms
 
 from data.cifar10 import CIFAR10
 from data.dopanim import Dopanim
@@ -57,7 +57,7 @@ audio_multiclass_datasets = ["esc50", "ks1", "ks2"]
 audio_multilabel_datasets = ["as-20k", "fsd50k", "desed", "urban-sed", "spass", "hsn", "nbp", "nes", "per", "pow", "sne", "ssw", "uhh"]
 audio_multilabel_birdset = ["hsn", "nbp", "nes", "per", "pow", "sne", "ssw", "uhh"]
 
-audio_models = ["eat", "sslam", "amae", "beats", "asit", "dasheng", "bat_v1", "bat_v0"]
+audio_models = ["eat", "sslam", "amae", "beats", "asit", "dasheng", "bat_v1", "bat_v0", "msm_mae"]
 
 def build_backbone(args):  
     if "dinov2" in args.backbone.name:
@@ -332,6 +332,91 @@ def build_backbone(args):
         model = load_bat_audioset_pretrained_state(model, args.backbone.ckpt_path)
         backbone = model.eval()
 
+    elif "msm_mae" in args.backbone.name:
+        from backbones.msm_mae.models_mae import mae_vit_base_patch16x16
+        
+        # Get input size from config
+        input_size = tuple(args.backbone.input_size) if hasattr(args.backbone, 'input_size') else (80, 512)
+        
+        # Load pre-trained weights if checkpoint path is provided
+        if hasattr(args.backbone, 'ckpt_path') and os.path.exists(args.backbone.ckpt_path):
+            print(f"Loading MSM-MAE checkpoint from {args.backbone.ckpt_path}")
+            try:
+                checkpoint = torch.load(args.backbone.ckpt_path, map_location="cpu", weights_only=False)
+            except TypeError:
+                checkpoint = torch.load(args.backbone.ckpt_path, map_location="cpu")
+            
+            # Handle different checkpoint formats
+            if 'model' in checkpoint:
+                state_dict = checkpoint['model']
+            elif 'state_dict' in checkpoint:
+                state_dict = checkpoint['state_dict']
+            else:
+                state_dict = checkpoint
+            
+            # Check if checkpoint was trained with CLS token by looking at pos_embed shape
+            pos_embed_shape = state_dict['pos_embed'].shape[1] if 'pos_embed' in state_dict else None
+            num_patches = (input_size[0] // 16) * (input_size[1] // 16)  # 16x16 patches
+            has_cls_in_checkpoint = pos_embed_shape == (num_patches + 1) if pos_embed_shape else False
+            
+            print(f"Checkpoint trained with CLS token: {has_cls_in_checkpoint}")
+            print(f"Number of patches: {num_patches}, pos_embed shape in checkpoint: {pos_embed_shape}")
+            
+            # Initialize model WITH CLS token if checkpoint has it
+            # We'll remove it later for downstream tasks
+            model = mae_vit_base_patch16x16(
+                img_size=input_size,
+                in_chans=1,
+                norm_pix_loss=False,
+                use_cls_token=has_cls_in_checkpoint  # Match checkpoint
+            )
+            
+            # Load state dict (decoder weights will be missing, which is expected)
+            missing_keys, unexpected_keys = model.load_state_dict(state_dict, strict=False)
+            
+            # It's expected to have missing decoder keys for downstream tasks
+            decoder_missing = [k for k in missing_keys if 'decoder' in k or 'mask_token' in k]
+            other_missing = [k for k in missing_keys if k not in decoder_missing]
+            
+            if other_missing:
+                print(f"Warning: Missing keys (non-decoder): {other_missing[:10]}")
+            if unexpected_keys:
+                print(f"Warning: Unexpected keys: {unexpected_keys[:10]}")
+            
+            print(f"Successfully loaded MSM-MAE weights from {args.backbone.ckpt_path}")
+            print(f"  Decoder keys missing (expected): {len(decoder_missing)}")
+        else:
+            print(f"No checkpoint found at {args.backbone.ckpt_path if hasattr(args.backbone, 'ckpt_path') else 'N/A'}")
+            print("Using randomly initialized MSM-MAE model")
+            # Initialize without CLS token for random init
+            model = mae_vit_base_patch16x16(
+                img_size=input_size,
+                in_chans=1,
+                norm_pix_loss=False,
+                use_cls_token=False
+            )
+        
+        # Wrap model to return only encoder output
+        class MSMMAEWrapper(nn.Module):
+            def __init__(self, mae_model):
+                super().__init__()
+                self.mae = mae_model
+                
+            def forward(self, x):
+                # Forward through encoder only (mask_ratio=0 means no masking)
+                latent, _, _ = self.mae.forward_encoder(x, mask_ratio=0)
+                # latent shape: [B, num_patches(+1 if cls), embed_dim]
+                
+                if self.mae.use_cls_token:
+                    # Remove CLS token and use mean pooling over patches
+                    patch_features = latent[:, 1:]  # Remove CLS token
+                    return patch_features.mean(dim=1)  # [B, embed_dim]
+                else:
+                    # No CLS token, use mean pooling over all patches
+                    return latent.mean(dim=1)  # [B, embed_dim]
+        
+        backbone = MSMMAEWrapper(model).eval()
+
     else: 
         raise NotImplementedError(f"Backbone {args.backbone.name} not implemented")
     return backbone
@@ -477,6 +562,14 @@ def build_audio_data(args):
             transforms = BATTransforms(
                 target_length=args.backbone.target_length,
                 sample_rate=args.backbone.sample_rate,
+            )
+        elif "msm_mae" in args.backbone.name:
+            transforms = MSMMAETransforms(
+                target_length=args.backbone.target_length,
+                sample_rate=args.backbone.sample_rate,
+                n_mels=args.backbone.n_mels,
+                norm_mean=args.backbone.norm_mean,
+                norm_std=args.backbone.norm_std
             )
         else: #eat, sslam, amae
             transforms = EATTransforms(

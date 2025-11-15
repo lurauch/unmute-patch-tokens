@@ -1,5 +1,5 @@
 defaults:
-  - backbone: audio/eat_base_plus
+  - backbone: audio/msm_mae_base
   - dataset: audio/urban_sed
   - paths: workstation
   - _self_

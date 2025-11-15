@@ -272,6 +272,35 @@ class FeatureDataset(Dataset):
                     # This maintains the temporal nature while fitting the expected 4D format
                     patch_tokens = patch_tokens.unsqueeze(-1)  # [B, 25, 768, 1]
                     patch_tokens = patch_tokens.permute(0, 2, 1, 3).contiguous()  # [B, 768, 25, 1]
+                
+                elif "msm_mae" in self.name:
+                    # MSM-MAE: extract encoder features
+                    if hasattr(model, 'mae'):
+                        mae_model = model.mae
+                        # Forward through encoder (mask_ratio=0 means no masking)
+                        latent, _, _ = mae_model.forward_encoder(images, mask_ratio=0)
+                        # latent shape: [B, num_patches(+1 if cls), 768]
+                        
+                        if mae_model.use_cls_token:
+                            # Has CLS token: separate it from patches
+                            cls_token_raw = latent[:, 0]  # [B, 768]
+                            patch_tokens_raw = latent[:, 1:]  # [B, num_patches, 768]  ← THIS IS 160 patches
+                            # For downstream: use mean pooling instead of CLS
+                            cls_token = patch_tokens_raw.mean(dim=1)  # [B, 768]
+                        else:
+                            # No CLS token: use mean pooling
+                            cls_token = latent.mean(dim=1)  # [B, 768]
+                            patch_tokens_raw = latent  # [B, num_patches, 768]
+                        
+                        # Reshape patch tokens to spatial layout
+                        B, num_patches, D = patch_tokens_raw.shape  # ← Use patch_tokens_raw here!
+                        H_ps, W_ps = mae_model.grid_size()  # e.g., (5, 32) for 80x512
+                        
+                        # [B, num_patches, D] -> [B, H_ps, W_ps, D] -> [B, D, H_ps, W_ps]
+                        patch_tokens = patch_tokens_raw.reshape(B, H_ps, W_ps, D)  # ← Use patch_tokens_raw, not latent!
+                        patch_tokens = patch_tokens.permute(0, 3, 1, 2).contiguous()  # [B, 768, 5, 32]
+                    else:
+                        raise ValueError("MSM-MAE model should be wrapped with MSMMAEWrapper")
 
                 cls_features.append(cls_token.detach().cpu().half())
                 patch_features.append(patch_tokens.detach().cpu().half())
@@ -675,6 +704,106 @@ class DashengTransforms():
             self.target_length, 
             self.sample_rate, 
             augment=False  # No augmentation for evaluation
+        )
+
+
+class MSMMAETransforms():
+    def __init__(self, target_length=512, sample_rate=16000, n_mels=80, norm_mean=-5.081, norm_std=4.007, augment=False):
+        """
+        Audio transforms for MSM-MAE (Masked Spectrogram Modeling) models
+        
+        Args:
+            target_length (int): Target number of frames for mel-spectrogram (512 or 208)
+            sample_rate (int): Target sample rate (16000 for MSM-MAE)
+            n_mels (int): Number of mel bins (80 for MSM-MAE)
+            norm_mean (float): Normalization mean for log-mel spectrogram
+            norm_std (float): Normalization std for log-mel spectrogram
+            augment (bool): Whether to apply data augmentation
+        """
+        self.target_length = target_length
+        self.sample_rate = sample_rate
+        self.n_mels = n_mels
+        self.norm_mean = norm_mean
+        self.norm_std = norm_std
+        self.augment = augment
+        
+        # MSM-MAE uses specific mel spectrogram settings
+        # hop_length=160 corresponds to 10ms at 16kHz
+        # n_fft=400 corresponds to 25ms window at 16kHz
+        self.mel_transform = torchaudio.transforms.MelSpectrogram(
+            sample_rate=sample_rate,
+            n_fft=400,
+            win_length=400,
+            hop_length=160,
+            n_mels=n_mels,
+            f_min=0,
+            f_max=sample_rate // 2,
+        )
+    
+    def __call__(self, audio_input):
+        if isinstance(audio_input, str):
+            # File path - load audio
+            wav, sr = sf.read(audio_input)
+            waveform = torch.tensor(wav).float()
+        elif isinstance(audio_input, tuple):
+            # Pre-loaded audio data as (waveform, sample_rate)
+            waveform, sr = audio_input
+            if not isinstance(waveform, torch.Tensor):
+                waveform = torch.tensor(waveform).float()
+        else:
+            # If already a tensor 
+            waveform = audio_input
+            sr = self.sample_rate
+        
+        # Ensure waveform is 1D
+        if waveform.dim() > 1:
+            waveform = waveform.mean(dim=0)  # Convert stereo to mono
+        
+        # Resample if needed
+        if sr != self.sample_rate:
+            waveform = torchaudio.functional.resample(waveform, sr, self.sample_rate)
+        
+        # Compute mel spectrogram
+        mel_spec = self.mel_transform(waveform)  # Shape: [n_mels, time]
+        
+        # Convert to log scale (add small epsilon to avoid log(0))
+        log_mel = torch.log(mel_spec + 1e-6)
+        
+        # Pad or truncate to target length along time dimension
+        if log_mel.shape[-1] < self.target_length:
+            pad = self.target_length - log_mel.shape[-1]
+            log_mel = torch.nn.functional.pad(log_mel, (0, pad))
+        else:
+            log_mel = log_mel[..., :self.target_length]
+        
+        # Normalize log-mel spectrogram
+        log_mel = (log_mel - self.norm_mean) / (self.norm_std * 2)
+        
+        # Add channel dimension: [n_mels, time] -> [1, n_mels, time]
+        log_mel = log_mel.unsqueeze(0)
+        
+        return log_mel
+    
+    @property
+    def train_transform(self):
+        return MSMMAETransforms(
+            self.target_length, 
+            self.sample_rate,
+            self.n_mels,
+            self.norm_mean, 
+            self.norm_std, 
+            augment=False
+        )
+    
+    @property
+    def eval_transform(self):
+        return MSMMAETransforms(
+            self.target_length, 
+            self.sample_rate,
+            self.n_mels,
+            self.norm_mean, 
+            self.norm_std, 
+            augment=False
         )
 
 def extract_waveform(audio_obj):

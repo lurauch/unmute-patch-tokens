@@ -1,0 +1,12 @@
+name: msm_mae_base
+size: base
+feature_dim: 768
+sample_rate: 16000
+target_length: 512
+n_mels: 80
+norm_mean: -5.081
+norm_std: 4.007
+input_size: [80, 512]
+patch_size: [16, 16]
+ckpt_path: ${paths.model_path}/msm_mae_80x512p16x16_0425.pth
+
