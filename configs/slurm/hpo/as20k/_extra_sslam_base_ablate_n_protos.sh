@@ -3,26 +3,30 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=120GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-6
+#SBATCH --array=1-4
 #SBATCH --output=/dev/null
-#SBATCH --job-name=ablate_as20k_sslam_base
+#SBATCH --job-name=ablate_as20k_sslam_base_retry
 #SBATCH --time=2-15:00:00
 
 # Define variables for dynamic naming
 backbone="sslam_base"
 dataset="as20k"
 
-# Define the heads and prototype numbers
-heads=("prototypical_binarized_simple" "prototypical_simple")
-num_protos=(1 5 20)
-
-# Calculate which head and num_proto for this array task
-# 6 total combinations: task 1-3 = first head with 1,5,20 protos; task 4-6 = second head with 1,5,20 protos
-head_idx=$(( ($SLURM_ARRAY_TASK_ID - 1) / 3 + 1 ))
-proto_idx=$(( ($SLURM_ARRAY_TASK_ID - 1) % 3 + 1 ))
-
-head=${heads[$head_idx]}
-n_proto=${num_protos[$proto_idx]}
+# Define the missing combinations explicitly
+# Original task 2, 3, 4, 5
+if [[ $SLURM_ARRAY_TASK_ID -eq 1 ]]; then
+    head="prototypical_binarized_simple"
+    n_proto=5
+elif [[ $SLURM_ARRAY_TASK_ID -eq 2 ]]; then
+    head="prototypical_binarized_simple"
+    n_proto=20
+elif [[ $SLURM_ARRAY_TASK_ID -eq 3 ]]; then
+    head="prototypical_simple"
+    n_proto=1
+elif [[ $SLURM_ARRAY_TASK_ID -eq 4 ]]; then
+    head="prototypical_simple"
+    n_proto=5
+fi
 
 # Set dynamic log path INCLUDING num_prototypes in the name
 job_name="hpo_${head}_${backbone}_${dataset}_p${n_proto}"
@@ -72,4 +76,3 @@ PY_ARGS=(
 python optimize_hparams.py "${PY_ARGS[@]}"
 
 echo "Completed optimization for head: $head with $n_proto prototypes"
-
