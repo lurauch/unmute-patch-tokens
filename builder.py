@@ -780,10 +780,14 @@ def build_model(args, num_features, num_classes):
         )
     elif args.head.name == "linear_preserve":
         from heads.linear_preserve import LinearPreserve
+        if "dasheng" in args.backbone.name:
+            num_freq_patches = 1
+        else:
+            num_freq_patches = 8
         head = LinearPreserve(
             in_features=num_features,
             out_features=num_classes,
-            num_freq_patches=8,
+            num_freq_patches=num_freq_patches,
         )
 
     else:
