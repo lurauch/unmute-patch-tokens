@@ -3,17 +3,17 @@
 #SBATCH --cpus-per-task=12
 #SBATCH --mem=120GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-6
+#SBATCH --array=1-9
 #SBATCH --output=/dev/null
 #SBATCH --job-name=ablate_urban_sed_eat_base
 #SBATCH --time=2-15:00:00
 
 # Define variables for dynamic naming
 backbone="eat_base"
-dataset="urban-sed"
+dataset="urban_sed"
 
 # Define the heads and prototype numbers
-heads=("prototypical_binarized_simple" "prototypical_simple")
+heads=("prototypical_binarized_simple" "prototypical_simple" "prototypical")
 num_protos=(1 5 10)
 
 # Calculate which head and num_proto for this array task
