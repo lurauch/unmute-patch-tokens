@@ -3,7 +3,7 @@
 #SBATCH --cpus-per-task=12
 #SBATCH --mem=100GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-6
+#SBATCH --array=1-1
 #SBATCH --output=/dev/null
 #SBATCH --job-name=hpo_linear_preserve_fsd50k
 #SBATCH --time=2-15:00:00  
@@ -13,7 +13,8 @@ head="linear_preserve"
 dataset="fsd50k"
 
 # Define the backbones array (extracted from all the .sh files in the directory)
-backbones=("amae_base" "asit_base" "beats_base_iter3" "eat_base" "dasheng" "sslam_base")
+#backbones=("amae_base" "asit_base" "beats_base_iter3" "eat_base" "dasheng" "sslam_base")
+backbones=("dasheng_base")
 # Get the backbone for this array task
 backbone=${backbones[$SLURM_ARRAY_TASK_ID]}
 
