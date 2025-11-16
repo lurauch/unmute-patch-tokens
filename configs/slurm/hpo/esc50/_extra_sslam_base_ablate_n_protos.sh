@@ -3,7 +3,7 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=120GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-6
+#SBATCH --array=1-3
 #SBATCH --output=/dev/null
 #SBATCH --job-name=ablate_esc50_sslam_base
 #SBATCH --time=2-15:00:00
@@ -13,7 +13,8 @@ backbone="sslam_base"
 dataset="esc50"
 
 # Define the heads and prototype numbers
-heads=("prototypical_binarized_simple" "prototypical_simple")
+#heads=("prototypical_binarized_simple" "prototypical_simple")
+heads=("prototypical")
 num_protos=(1 5 10)
 
 # Calculate which head and num_proto for this array task

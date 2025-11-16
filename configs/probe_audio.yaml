@@ -1,5 +1,5 @@
 defaults: 
-  - head: prototypical
+  - head: efficient_probing
   - backbone: audio/eat_base
   - dataset: audio/urban_sed
   - optimization: null
