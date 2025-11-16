@@ -3,9 +3,9 @@
 #SBATCH --cpus-per-task=12
 #SBATCH --mem=100GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-1
+#SBATCH --array=1-3
 #SBATCH --output=/dev/null
-#SBATCH --job-name=hpo_linear_preserve_fsd50k
+#SBATCH --job-name=hpo_linear_preserve_fsd50k_plus
 #SBATCH --time=2-15:00:00  
 
 # Define variables for dynamic naming
@@ -14,7 +14,7 @@ dataset="fsd50k"
 
 # Define the backbones array (extracted from all the .sh files in the directory)
 #backbones=("amae_base" "asit_base" "beats_base_iter3" "eat_base" "dasheng" "sslam_base")
-backbones=("dasheng_base")
+backbones=("eat_base_plus" "beats_base_iter3_plus" "sslam_base_plus")
 # Get the backbone for this array task
 backbone=${backbones[$SLURM_ARRAY_TASK_ID]}
 
