@@ -1,7 +1,7 @@
 defaults: 
-  - head: linear_preserve
+  - head: prototypical
   - backbone: audio/eat_base
-  - dataset: audio/as20k
+  - dataset: audio/urban_sed
   - optimization: null
   - experiment: null
   - paths: workstation

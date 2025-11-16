@@ -3,29 +3,28 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=120GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-4
+#SBATCH --array=1-3
 #SBATCH --output=/dev/null
-#SBATCH --job-name=ablate_as20k_sslam_base_retry
+#SBATCH --job-name=ablate_as20k_sslam_base
 #SBATCH --time=2-15:00:00
 
 # Define variables for dynamic naming
 backbone="sslam_base"
 dataset="as20k"
 
-# Define the missing combinations explicitly
-# Original task 2, 3, 4, 5
+# Run only prototypical_simple with 1, 5, 20 prototypes
+# Task 1: prototypical_simple p1
+# Task 2: prototypical_simple p5
+# Task 3: prototypical_simple p20
+
+head="prototypical"
+
 if [[ $SLURM_ARRAY_TASK_ID -eq 1 ]]; then
-    head="prototypical_binarized_simple"
-    n_proto=5
-elif [[ $SLURM_ARRAY_TASK_ID -eq 2 ]]; then
-    head="prototypical_binarized_simple"
-    n_proto=20
-elif [[ $SLURM_ARRAY_TASK_ID -eq 3 ]]; then
-    head="prototypical_simple"
     n_proto=1
-elif [[ $SLURM_ARRAY_TASK_ID -eq 4 ]]; then
-    head="prototypical_simple"
+elif [[ $SLURM_ARRAY_TASK_ID -eq 2 ]]; then
     n_proto=5
+elif [[ $SLURM_ARRAY_TASK_ID -eq 3 ]]; then
+    n_proto=20
 fi
 
 # Set dynamic log path INCLUDING num_prototypes in the name

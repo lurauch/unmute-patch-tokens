@@ -3,26 +3,29 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=120GB
 #SBATCH --gres=gpu:1
-#SBATCH --array=1-6
+#SBATCH --array=1-3
 #SBATCH --output=/dev/null
-#SBATCH --job-name=ablate_as20k
+#SBATCH --job-name=ablate_as20k_eat_base
 #SBATCH --time=2-15:00:00
 
 # Define variables for dynamic naming
 backbone="eat_base"
 dataset="as20k"
 
-# Define the heads and prototype numbers
-heads=("prototypical_binarized_simple" "prototypical_simple")
-num_protos=(1 5 20)
+# Run only prototypical_simple with 1, 5, 20 prototypes
+# Task 1: prototypical_simple p1
+# Task 2: prototypical_simple p5
+# Task 3: prototypical_simple p20
 
-# Calculate which head and num_proto for this array task
-# 6 total combinations: task 1-3 = first head with 1,5,20 protos; task 4-6 = second head with 1,5,20 protos
-head_idx=$(( ($SLURM_ARRAY_TASK_ID - 1) / 3 + 1 ))
-proto_idx=$(( ($SLURM_ARRAY_TASK_ID - 1) % 3 + 1 ))
+head="prototypical"
 
-head=${heads[$head_idx]}
-n_proto=${num_protos[$proto_idx]}
+if [[ $SLURM_ARRAY_TASK_ID -eq 1 ]]; then
+    n_proto=1
+elif [[ $SLURM_ARRAY_TASK_ID -eq 2 ]]; then
+    n_proto=5
+elif [[ $SLURM_ARRAY_TASK_ID -eq 3 ]]; then
+    n_proto=20
+fi
 
 # Set dynamic log path INCLUDING num_prototypes in the name
 job_name="hpo_${head}_${backbone}_${dataset}_p${n_proto}"
