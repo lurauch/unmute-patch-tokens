@@ -746,23 +746,7 @@ def build_model(args, num_features, num_classes):
             num_patches = None,
         )
 
-    elif args.head.name == "prototypical_binarized":
-        from heads.prototypical import Prototypical_multi_binarized
-        head = Prototypical_multi_binarized(
-            dim=num_features,
-            num_prototypes=args.head.num_prototypes,
-            num_classes=num_classes,
-            topk_k=getattr(args.head, 'topk_k', 1),
-        )
     elif args.head.name == "prototypical_binarized_simple":
-        from heads.prototypical import Prototypical_multi_binarized_simple
-        head = Prototypical_multi_binarized_simple(
-            dim=num_features,
-            num_prototypes=args.head.num_prototypes,
-            num_classes=num_classes,
-            topk_k=getattr(args.head, 'topk_k', 1),
-        )
-    elif args.head.name == "prototypical_binarized_simple_cls":
         from heads.prototypical import Prototypical_multi_binarized_simple
         head = Prototypical_multi_binarized_simple(
             dim=num_features,
