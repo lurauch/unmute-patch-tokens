@@ -24,11 +24,10 @@ def is_audio(name: str) -> bool:
 def main(cfg):
     seed_everything(cfg.seed)
 
-    # Decide output dir
+    # outpu_dir
     out_dir = os.path.join(cfg.paths.data_path, "precache", cfg.dataset.name, cfg.backbone.name)
     os.makedirs(out_dir, exist_ok=True)
 
-    # Build backbone
     backbone = build_backbone(cfg)
 
     if is_image(cfg.dataset.name):
@@ -40,7 +39,6 @@ def main(cfg):
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
-    # Helper to compute and save one split
     def extract_and_save(split_name: str, split_ds):
 
         fname = f"{split_name}.pth"

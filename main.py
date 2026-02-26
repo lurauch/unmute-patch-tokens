@@ -85,24 +85,3 @@ def main(args):
 
 if __name__ == "__main__":
     main()
-
-
-
-
-
-    # # Get indices for each class
-    # labels = torch.tensor([label for _, label in train_ds])
-    # unique_labels = torch.unique(labels)
-    # samples_per_class = 50
-    
-    # # Get stratified subset indices
-    # subset_indices = []
-    # for label in unique_labels:
-    #     class_indices = torch.where(labels == label)[0]
-    #     perm = torch.randperm(len(class_indices))
-    #     subset_indices.extend(class_indices[perm[:samples_per_class]].tolist())
-    
-    # train_ds = torch.utils.data.Subset(train_ds, subset_indices)
-    # print(len(train_ds))
-
-    #train_ds = torch.utils.data.Subset(train_ds, torch.randperm(len(train_ds))[:10_000])

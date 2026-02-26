@@ -33,7 +33,7 @@ from builder import (
     audio_multiclass_datasets, audio_multilabel_datasets
 )
 
-# HPO objective (Stage A)
+# HPO objective 
 def objective(trial, base_cfg, experiment_name):
     """Define the objective function for Optuna optimization."""
     search_space = base_cfg.optimization.search_space
@@ -52,11 +52,9 @@ def objective(trial, base_cfg, experiment_name):
         cfg.optimizer.prototype_lr = cfg.optimizer.lr
 
     try:
-        # Get sampler type and create descriptive run name
         sampler_type = trial.user_attrs.get("sampler", "unknown")
         run_name = f"{base_cfg.head.name}_{trial.number}_{sampler_type}"
         
-        # Stage A uses pruning
         _, val_metric = train_and_evaluate(
             cfg, trial, experiment_name, enable_pruning=base_cfg.optimization.enable_pruning, run_name=run_name
         )
@@ -71,7 +69,6 @@ def objective(trial, base_cfg, experiment_name):
         raise optuna.TrialPruned()
 
 
-# Train/Eval (pruned or full)
 def train_and_evaluate(cfg, trial, experiment_name, *, enable_pruning=True, run_name=None):
     """Train model and return validation metric."""
     seed_everything(cfg.seed)
@@ -95,7 +92,6 @@ def train_and_evaluate(cfg, trial, experiment_name, *, enable_pruning=True, run_
 
     model = build_model(cfg, feature_dim, num_classes)
 
-    # Metric
     if cfg.dataset.name in image_multilabel_datasets or cfg.dataset.name in audio_multilabel_datasets:
         metric_name = "val_map"  # multilabel
     else:
@@ -159,7 +155,6 @@ def train_and_evaluate(cfg, trial, experiment_name, *, enable_pruning=True, run_
             torch.cuda.empty_cache()
 
 
-# MLflow experiment helper
 def get_or_create_experiment(experiment_name, tracking_uri):
     """Simple and reliable experiment creation."""
     mlflow.set_tracking_uri(tracking_uri)
@@ -180,7 +175,6 @@ def get_or_create_experiment(experiment_name, tracking_uri):
             return mlflow.get_experiment(experiment_id)
 
 
-# Stage-B utilities
 def _save_topk_params(study, out_path, topk=5):
     completed = [t for t in study.trials if t.state == TrialState.COMPLETE]
     completed = sorted(completed, key=lambda t: t.value, reverse=True)
@@ -206,13 +200,11 @@ def _reeval_topk(top_trials, base_cfg, experiment_name, seeds=(0, 1, 2)):
             cfg = copy.deepcopy(base_cfg)
             cfg.optimizer.lr = params["optimizer.lr"]
             cfg.optimizer.weight_decay = params["optimizer.weight_decay"]
-            # ✅ max_epochs is fixed; do NOT read from params
             if hasattr(cfg.optimizer, "prototype_lr"):
                 cfg.optimizer.prototype_lr = cfg.optimizer.lr
 
             cfg.seed = int(s)
 
-            # Full run, NO pruning
             _, score = train_and_evaluate(
                 cfg, t, experiment_name,
                 enable_pruning=False,
@@ -235,7 +227,6 @@ def _reeval_topk(top_trials, base_cfg, experiment_name, seeds=(0, 1, 2)):
     return results
 
 
-# Main optimize() with Stage A + B
 @hydra.main(version_base=None, config_path="configs", config_name="probe_audio")
 def optimize(cfg):
     """Main optimization function."""
@@ -254,7 +245,7 @@ def optimize(cfg):
     if exp_trials is None:
         if exp_ratio is not None and n_trials is not None:
             raw = int(round(exp_ratio * n_trials))
-            exp_trials = max(0, min(n_trials, raw))  # clamp to [0, n_trials]
+            exp_trials = max(0, min(n_trials, raw))  
         else:
             exp_trials = 10  # fallback
 
@@ -281,7 +272,6 @@ def optimize(cfg):
         os.makedirs(journal_dir, exist_ok=True)
         journal_path = os.path.join(journal_dir, f"{study_tag}.log")
 
-        # reset_study: remove the journal (and lock) files BEFORE creating storage
         if getattr(cfg.optimization, "reset_study", False):
             for p in (journal_path, journal_path + ".lock"):
                 try:
