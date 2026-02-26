@@ -1,5 +1,43 @@
 # Unmute the Patch Tokens 
 This is the official GitHub repository for the paper: **[Unmute the Patch Tokens: Rethinking Probing in Multi-Label Audio Classification](https://openreview.net/pdf?id=FbY5Co2NWk)**, accepted at **ICLR 2026**.
+
+## 🚀 Quick Start: Probing Methods 
+
+If you want to directly use the probing methods, not the complete pipeline. 
+
+Because the naming in the codebase differs slightly from the simplified names used in the paper, please refer to the mapping below:
+
+| Paper Name | Code class name | File location |
+| :--- | :--- | :--- |
+| **ProtoBin** | `Prototypical_multi_binarized_simple` | [`heads/prototypical.py`](heads/prototypical.py) |
+| **ProtoFloat** | `Prototypical_multi_simple` | [`heads/prototypical.py`](heads/prototypical.py) |
+| **Prototypical** (from Bird-MAE) | [`prototypical_multi`](https://github.com/DBD-research-group/Bird-MAE/blob/main/models/ppnet/ppnet.py) | [`heads/prototypical.py`](heads/prototypical.py) |
+
+Here is an example of how the input is extracted from the EAT model, reshaped, and processed before being fed into the probing head. 
+In this implementation, the probes utilize the full patch tokens and subtract the class (`cls`) features to compute the relative features ($z_f$).
+
+```python
+# extract features from EAT (normalization is handled internally)
+features = model.extract_features(images) 
+cls_token = features[:, 0]
+patch_tokens = features[:, 1:]
+
+# calculate dimensions and reshape patch tokens
+B, _, T, F = images.shape
+ps = model.model.local_encoder.proj.kernel_size[0]
+H_ps, W_ps = T // ps, F // ps 
+
+# shape becomes: (Batch, Hidden_Dim, H_ps, W_ps) e.g., (B, dim, 64, 8)
+patch_features = patch_tokens.reshape(B, H_ps, W_ps, -1).permute(0, 3, 1, 2).contiguous() 
+
+# compute relative patch features (z_f = x_patch - x_cls)
+B, C, H, W = patch_features.shape
+x_patch = patch_features.permute(0, 2, 3, 1).reshape(B, H * W, C)
+z_f = x_patch - cls_token.unsqueeze(1)
+probe_input_features = z_f.permute(0, 2, 1).reshape(B, C, H, W)
+```
+
+
 ## Setup
 ```
 conda create -n probing python=3.11.9 -y
