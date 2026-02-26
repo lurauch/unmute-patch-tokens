@@ -1,5 +1,5 @@
 # Unmute the Patch Tokens 
-
+This is the official GitHub repository for the paper: **[Unmute the Patch Tokens: Rethinking Probing in Multi-Label Audio Classification](https://openreview.net/pdf?id=FbY5Co2NWk)**, accepted at **ICLR 2026**.
 ## Setup
 ```
 conda create -n probing python=3.11.9 -y
